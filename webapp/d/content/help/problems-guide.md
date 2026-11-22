@@ -5,7 +5,7 @@ The [problem manager](/problems) documents current problems. Each problem gets i
 Use the **Summary** tab for an overall summary of the problem. Expect to update it the most as work on the problem goes on.
 
 | Tab | Question |
-| --- | --- |
+| :--- | :--- |
 | Who | Who is having this problem? |
 | What | What is the problem? |
 | Where | Where is this problem occurring? |

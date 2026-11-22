@@ -5,7 +5,7 @@ The [project manager](/projects) documents the projects your team manages in Tas
 Use the **Summary** tab for an overview, and the other tabs for detail:
 
 | Tab | Question |
-| --- | --- |
+| :--- | :--- |
 | Who | Who will benefit from this project? |
 | What | What is this project? What is the product it represents? |
 | Where | Where is the product used? |

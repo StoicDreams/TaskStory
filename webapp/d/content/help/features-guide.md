@@ -5,7 +5,7 @@ The [feature manager](/features) documents what a product does. Each feature get
 Define a few key features when a project starts if you know them, and keep them short. Add features as solutions implement them, and update them when later solutions change them.
 
 | Tab | Question |
-| --- | --- |
+| :--- | :--- |
 | Who | Who will benefit from this feature? |
 | What | What is this feature? |
 | Where | Where is this feature used? |
