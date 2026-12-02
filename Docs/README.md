@@ -1,6 +1,6 @@
 # Task Story
 
-[Version: 0.1.43](https://github.com/StoicDreams/TaskStory)
+[Version: 0.1.44](https://github.com/StoicDreams/TaskStory)
 
 [WebUI](https://github.com/StoicDreams/WebUI)
 
@@ -35,4 +35,9 @@ It serves the site at http://localhost:8110.
 
 ## License
 
-[MIT](LICENSE)
+Licensed under either of, at your option:
+
+- the MIT License ([LICENSE-MIT](LICENSE-MIT))
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+
+Unless you say otherwise, any contribution you submit for inclusion in this work, as defined in the Apache-2.0 license, is dual licensed as above, without any additional terms or conditions.
