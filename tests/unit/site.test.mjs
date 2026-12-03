@@ -196,3 +196,33 @@ test('every page in nav.json has a screenshot from screenshots/pages.shots.mjs',
     const missing = screenshotRoutes().filter(route => !existsSync(pageScreenshotFile(route)));
     expect(missing, 'Run PowerShell/screenshots.ps1 to capture these pages').toEqual([]);
 });
+
+// Sites with the Search bubble (webui-site-search) in their shell serve root_files/search-index.json, which Publish.ps1
+// writes with `webapp_post_build search-index`. Its source is a hash of appConfig.json, nav.json, and every markdown file
+// under webapp/d sorted by its path, so a change to any page shows here.
+test.describe('search index', () => {
+    const hasSearch = () => /<webui-site-search\b/.test(readText(join(WEBAPP, 'index.html')));
+    const INDEX = join(ROOT_FILES, 'search-index.json');
+    const REBUILD = 'Rebuild with: pwsh ./PowerShell/Publish.ps1, or webapp_post_build search-index in webapp';
+    const readOrEmpty = file => existsSync(file) ? readFileSync(file) : Buffer.alloc(0);
+
+    test('a site with the Search bubble has a search index of the current format', () => {
+        if (!hasSearch()) return;
+        expect(existsSync(INDEX), REBUILD).toBe(true);
+        const index = readJson(INDEX);
+        expect(index.version, REBUILD).toBe(1);
+        expect(index.passages.length).toBeGreaterThan(0);
+    });
+
+    test('the search index was built from the current pages', () => {
+        if (!hasSearch() || !existsSync(INDEX)) return;
+        const pages = pageFiles()
+            .map(file => ({ file, path: relative(join(WEBAPP, 'd'), file).split(sep).join('/') }))
+            .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+        const source = sourceVersion(
+            readOrEmpty(join(ROOT_FILES, 'appConfig.json')),
+            readOrEmpty(join(ROOT_FILES, 'nav.json')),
+            ...pages.map(({ file }) => readFileSync(file)));
+        expect(readJson(INDEX).source, REBUILD).toBe(source);
+    });
+});

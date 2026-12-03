@@ -21,7 +21,7 @@ Do not regenerate the .min.js and .min.css files.
 Do not rebuild sitemap.xml.
 
 .PARAMETER SkipPrerender
-Do not rewrite the prerendered pages in webapp/pages. Publish only writes them when the site has pages in webapp/d.
+Do not rewrite the prerendered pages in webapp/pages, or the search index. Publish only writes them when the site has pages in webapp/d.
 
 .PARAMETER SkipScreenshots
 Do not run PowerShell/screenshots.ps1. Publish only runs it when the project has one.
@@ -96,6 +96,15 @@ function Build-Pages {
         if ($LASTEXITCODE) {
             throw "Prerender the pages failed with exit code $LASTEXITCODE. If webapp_post_build has no prerender command, update it with: cargo install webapp_post_build --git https://github.com/StoicDreams/WebUI --force"
         }
+        # The index webui-site-search searches, for sites whose shell has the Search bubble.
+        if ((Test-Path 'index.html') -and (Get-Content 'index.html' -Raw) -match '<webui-site-search') {
+            $global:LASTEXITCODE = 0
+            Write-Host '== Build the search index' -ForegroundColor Cyan
+            webapp_post_build search-index
+            if ($LASTEXITCODE) {
+                throw "Building the search index failed with exit code $LASTEXITCODE. If webapp_post_build has no search-index command, update it with: cargo install webapp_post_build --git https://github.com/StoicDreams/WebUI --force"
+            }
+        }
     }
     finally {
         Pop-Location
@@ -134,6 +143,8 @@ try {
     # First, so the build and the tests below use the updated dependencies. It moves Cargo.lock to the newest
     # semver-compatible versions, which picks up security fixes such as the ones Dependabot reports.
     if (-not $SkipCargoUpdate -and (Test-Path 'Cargo.toml')) { Invoke-Check 'Update the Rust dependencies' { cargo update } }
+    # MyFiCDN's search engine, built from search/ into cdn/webui/search before minifying, so what ships matches its source.
+    if (Test-Path (Join-Path $PSScriptRoot 'BuildSearch.ps1')) { Invoke-Step 'Build the search engine' 'BuildSearch.ps1' }
     if (-not $SkipMinify) { Invoke-Step 'Minify CSS and JavaScript' 'Minify.ps1' }
     if (-not $SkipSiteMap) { Invoke-Step 'Build the sitemap' 'BuildSiteMap.ps1' }
     # After Minify, since each page links to the minified CSS by a hash of it, and before the screenshots and tests,

@@ -221,6 +221,31 @@ if ($env:PUBLISH_THROW -eq '${name}') { throw '${name} broke' }
         expect(result.output).toContain('Prerender the pages');
     });
 
+    test('builds the search index after prerendering when the site shell has webui-site-search', () => {
+        const shell = { 'webapp/index.html': '<header slot="header"><webui-site-search></webui-site-search></header>' };
+        const result = publish([], fakePostBuild(), { ...sitePages, ...shell });
+        expect(result.code, result.output).toBe(0);
+        const postBuild = result.lines.filter(line => line.startsWith('webapp_post_build'));
+        expect(postBuild.map(line => line.split(' ')[1])).toEqual(['prerender', 'search-index']);
+        expect(postBuild[1]).toContain(`in=${join(result.dir, 'webapp')}`);
+        expect(result.output).toContain('Build the search index');
+    });
+
+    test('builds no search index for a site without webui-site-search, or without an index.html', () => {
+        for (const files of [{ ...sitePages, 'webapp/index.html': '<header slot="header"></header>' }, sitePages]) {
+            const result = publish([], fakePostBuild(), files);
+            expect(result.code, result.output).toBe(0);
+            expect(result.lines.filter(line => line.startsWith('webapp_post_build')).map(line => line.split(' ')[1])).toEqual(['prerender']);
+        }
+    });
+
+    test('builds the search engine before minifying when the project has PowerShell/BuildSearch.ps1', () => {
+        const result = publish([], {}, { 'PowerShell/BuildSearch.ps1': stub('BuildSearch') });
+        expect(result.code, result.output).toBe(0);
+        expect(result.ran).toEqual(['BuildSearch', ...steps]);
+        expect(result.lines[0]).toContain(`in=${result.dir}`);
+    });
+
     test('does not prerender when the project has no pages in webapp/d', () => {
         const result = publish([], fakePostBuild());
         expect(result.code, result.output).toBe(0);
