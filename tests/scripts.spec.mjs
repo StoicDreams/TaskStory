@@ -357,11 +357,13 @@ globalThis.result = addTogether(2, 3);
 });
 
 test.describe('IncrementVersion.ps1', () => {
-    // The version is in the service worker everywhere, and the files that hold it are found with git,
-    // so this works the same in every repo without listing each repo's version files here.
+    // The version is in the service worker, or for an app with none, its native/Cargo.toml (Task Proxy). The files
+    // that hold it are found with git, so this works the same in every repo without listing each one's files here.
     const worker = ['webapp/root_files/service-worker.js', 'cdn/service-worker.js', 'root_files/service-worker.js'].find(path => existsSync(join(root, path)));
-    const current = readFileSync(join(root, worker), 'utf8').match(/currentVersion = '([^']+)'/)[1];
-    const versionFiles = execFileSync('git', ['grep', '-lF', current, '--', '.', ':!*.lock', ':!package-lock.json', ':!*.spec.mjs'], { cwd: root, encoding: 'utf8' })
+    const current = worker
+        ? readFileSync(join(root, worker), 'utf8').match(/currentVersion = '([^']+)'/)[1]
+        : readFileSync(join(root, 'native', 'Cargo.toml'), 'utf8').match(/^version = "([^"]+)"/m)[1];
+    const versionFiles = execFileSync('git', ['grep', '--untracked', '-lF', current, '--', '.', ':!*.lock', ':!package-lock.json', ':!*.spec.mjs'], { cwd: root, encoding: 'utf8' })
         .trim().split('\n').filter(Boolean);
     const bump = (version, part) => {
         const [major, minor, patch] = version.split('.').map(Number);

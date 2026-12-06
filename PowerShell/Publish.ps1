@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Prepares the site for a commit: updates the Rust dependencies, minifies the CSS and JavaScript, rebuilds the sitemap, prerenders the pages, updates the screenshots, runs the tests that CI runs, and then increments the version.
+Prepares the site for a commit: updates the Rust dependencies, builds any wasm crate the site serves with its notices, minifies the CSS and JavaScript, rebuilds the sitemap, prerenders the pages, updates the screenshots, runs the tests that CI runs, and then increments the version.
 
 .DESCRIPTION
 Select this script in Task Proxy's Git Controller to run it before every commit. If any step fails, the commit is cancelled.
@@ -143,6 +143,14 @@ try {
     # First, so the build and the tests below use the updated dependencies. It moves Cargo.lock to the newest
     # semver-compatible versions, which picks up security fixes such as the ones Dependabot reports.
     if (-not $SkipCargoUpdate -and (Test-Path 'Cargo.toml')) { Invoke-Check 'Update the Rust dependencies' { cargo update } }
+    # A site that serves a wasm crate of its own (Task Proxy's remote viewer, remote-view/) builds it into the site's
+    # files, where it's committed as the minified files are, and writes the third-party notices served with it.
+    if (Test-Path 'remote-view/Trunk.toml') {
+        Push-Location 'remote-view'
+        try { Invoke-Check 'Build the remote viewer' { trunk build --release } }
+        finally { Pop-Location }
+    }
+    if (Test-Path (Join-Path $PSScriptRoot 'Notices.ps1')) { Invoke-Step 'Write the third-party notices' 'Notices.ps1' }
     # MyFiCDN's search engine, built from search/ into cdn/webui/search before minifying, so what ships matches its source.
     if (Test-Path (Join-Path $PSScriptRoot 'BuildSearch.ps1')) { Invoke-Step 'Build the search engine' 'BuildSearch.ps1' }
     if (-not $SkipMinify) { Invoke-Step 'Minify CSS and JavaScript' 'Minify.ps1' }
