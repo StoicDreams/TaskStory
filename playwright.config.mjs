@@ -21,8 +21,9 @@ if (nice === 'idle' && process.platform === 'linux') {
     try { os.setPriority(nice === 'idle' ? 19 : Math.min(19, Math.max(0, Number(nice) || 0))); } catch { }
 }
 
-// The browser tier: what needs a real browser (tests/browser), and the Node checks shared by every repo
-// (tests/scripts.spec.mjs, tests/service-worker.spec.mjs). Everything else is in tests/unit, run by Vitest.
+// The browser tier: what needs a real browser (tests/browser), and the Node check shared by every repo
+// (tests/service-worker.spec.mjs). Everything else is in tests/unit, run by Vitest, and the PowerShell scripts' tests are
+// in tests/powershell, run by Pester (PowerShell/TestScripts.ps1).
 export default defineConfig({
     testDir: './tests',
     testMatch: ['browser/**/*.spec.mjs', '*.spec.mjs'],

@@ -1,8 +1,11 @@
-<webui-data data-page-title="Release" data-page-subtitle=""></webui-data>
+---
+title: "Release"
+subtitle: ""
+---
 
 # Release
 
-<webui-page-segment>
+<!-- segment -->
 
 Minify, Build Sitemap, and Increment Patch Version
 
@@ -35,5 +38,3 @@ Increment Patch Version
 ```pwsh
 ./PowerShell/IncrementVersion.ps1
 ```
-
-</webui-page-segment>
