@@ -97,7 +97,9 @@ function Get-DefaultPaths {
 }
 
 if (-not $Path) { $Path = Get-DefaultPaths }
-Push-Location $root
+# (Back with Set-Location -LiteralPath: Pop-Location reads [ ] in a folder's name as a wildcard, 2026-12-10)
+$startedIn = (Get-Location).ProviderPath
+Set-Location -LiteralPath $root
 try {
     $files = foreach ($folder in $Path) {
         if (-not (Test-Path $folder)) { continue }
@@ -125,5 +127,5 @@ try {
     Write-Host "Minified $($files.Count) files with esbuild $version."
 }
 finally {
-    Pop-Location
+    Set-Location -LiteralPath $startedIn
 }

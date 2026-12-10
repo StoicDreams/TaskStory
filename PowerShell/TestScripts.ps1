@@ -3,7 +3,7 @@
 Runs the PowerShell scripts' tests (tests/powershell/*.Tests.ps1) with Pester.
 
 .DESCRIPTION
-The same in every Stoic Dreams project, so change it in all of them at once. Publish.ps1 and the deploy workflow run it.
+The same in every Stoic Dreams project, so change it in all of them at once. Publish.ps1 runs it.
 Pester 5.5 or later is installed for your user the first time, from the PowerShell Gallery, when this computer has none.
 Each test runs a script in a temporary folder, never in this project. The tests run one at a time, and nothing is
 retried: a test that only sometimes passes is a bug to fix.
@@ -29,7 +29,16 @@ if (-not (Get-Module -ListAvailable -Name Pester | Where-Object Version -GE $min
 }
 Import-Module -Name Pester -MinimumVersion $minimum
 
-Push-Location (Split-Path $PSScriptRoot -Parent)
+# (Back with Set-Location -LiteralPath: Pop-Location reads [ ] in the folder it returns to as a wildcard, 2026-12-10)
+$startedIn = (Get-Location).ProviderPath
+$repo = Split-Path $PSScriptRoot -Parent
+# (Pester goes back to the folder it started in with Set-Location -Path, which reads [ ] as a wildcard too, so a
+# folder named with them is reached through a drive of its own, 2026-12-10)
+if ([WildcardPattern]::ContainsWildcardCharacters($repo)) {
+    $null = New-PSDrive -Name ScriptTests -PSProvider FileSystem -Root $repo -Scope Script
+    Set-Location -LiteralPath 'ScriptTests:'
+}
+else { Set-Location -LiteralPath $repo }
 try {
     $config = New-PesterConfiguration
     $config.Run.Path = if ($Path) { $Path } else { 'tests/powershell' }
@@ -45,5 +54,5 @@ try {
     }
 }
 finally {
-    Pop-Location
+    Set-Location -LiteralPath $startedIn
 }

@@ -10,7 +10,9 @@ on its own. The images are written to webapp/root_files/img, which the site serv
 param()
 $ErrorActionPreference = 'Stop'
 
-Push-Location (Split-Path $PSScriptRoot -Parent)
+# (Back with Set-Location -LiteralPath: Pop-Location reads [ ] in a folder's name as a wildcard, 2026-12-10)
+$startedIn = (Get-Location).ProviderPath
+Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 try {
     if (-not (Test-Path 'node_modules')) {
         Write-Host 'Installing the test tools' -ForegroundColor Cyan
@@ -22,5 +24,5 @@ try {
     Write-Host 'Screenshots updated.' -ForegroundColor Green
 }
 finally {
-    Pop-Location
+    Set-Location -LiteralPath $startedIn
 }

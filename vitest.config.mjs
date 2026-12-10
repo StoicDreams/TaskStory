@@ -27,10 +27,6 @@ export default defineConfig(({ mode }) => {
             globalSetup: ['tests/support/live-cdn.setup.mjs', 'tests/unit/support/test-cache.mjs'],
             environment: 'node',
             pool: 'threads',
-            // One test at a time: one file after another, and a file's tests in order. Tests running side by side
-            // compete for the machine, and a test that fails because of that costs far more time than running them in turn.
-            fileParallelism: false,
-            maxWorkers: 1,
             // As long as Playwright gives a test, since a busy machine can slow a test well past its usual time.
             testTimeout: 60000,
             hookTimeout: 60000,

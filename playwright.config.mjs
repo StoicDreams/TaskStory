@@ -13,7 +13,7 @@ const executablePath = process.env.PW_CHROMIUM_PATH || systemChromium;
 
 // PW_NICE, a machine setting, lowers the priority of the test run and the browsers it starts: 1 to 19, or idle for
 // only spare CPU. Chromium sets its own threads' priorities, so on Linux idle uses the idle scheduling class, which it
-// keeps. PW_WORKERS is not used here: these tests run one at a time (see workers below).
+// keeps.
 const nice = process.env.PW_NICE?.trim();
 if (nice === 'idle' && process.platform === 'linux') {
     try { execFileSync('chrt', ['--all-tasks', '--idle', '-p', '0', `${process.pid}`], { stdio: 'ignore' }); } catch { try { os.setPriority(19); } catch { } }
@@ -21,20 +21,22 @@ if (nice === 'idle' && process.platform === 'linux') {
     try { os.setPriority(nice === 'idle' ? 19 : Math.min(19, Math.max(0, Number(nice) || 0))); } catch { }
 }
 
+// PW_WORKERS, a machine setting: how many tests run at once, such as 4 or 25%.
+const workersSetting = process.env.PW_WORKERS?.trim();
+const workers = /^\d+$/.test(workersSetting || '') ? Number(workersSetting) : workersSetting || undefined;
+
 // The browser tier: what needs a real browser (tests/browser), and the Node check shared by every repo
 // (tests/service-worker.spec.mjs). Everything else is in tests/unit, run by Vitest, and the PowerShell scripts' tests are
 // in tests/powershell, run by Pester (PowerShell/TestScripts.ps1).
 export default defineConfig({
     testDir: './tests',
     testMatch: ['browser/**/*.spec.mjs', '*.spec.mjs'],
-    // One test at a time, everywhere. Tests running side by side compete for the machine, and a test that fails
-    // because of that costs far more time, to rerun and look into, than running them in turn. --workers on the command
-    // line still wins, which StressTests.ps1 uses to test under load on purpose.
-    fullyParallel: false,
-    workers: 1,
-    // One browser test run at a time on this machine (tests/support/machine-lock.mjs), then the framework from the live
-    // CDN, downloaded once (tests/support/live-cdn.setup.mjs).
-    globalSetup: ['./tests/support/machine-lock.mjs', './tests/support/live-cdn.setup.mjs'],
+    // Tests run side by side, as many at once as PW_WORKERS says (a count, or a share such as 50%); --workers on the
+    // command line still wins.
+    fullyParallel: true,
+    workers,
+    // The framework from the live CDN, downloaded once (tests/support/live-cdn.setup.mjs).
+    globalSetup: './tests/support/live-cdn.setup.mjs',
     forbidOnly: !!process.env.CI,
     // A failure is a failure, here and on CI: a test that only sometimes passes is a bug to fix, not to retry.
     retries: 0,

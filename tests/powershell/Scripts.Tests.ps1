@@ -4,12 +4,12 @@
 
 BeforeDiscovery {
     $root = $PSScriptRoot
-    while (-not (Test-Path (Join-Path $root 'PowerShell' 'Publish.ps1'))) {
+    while (-not (Test-Path -LiteralPath (Join-Path $root 'PowerShell' 'Publish.ps1'))) {
         $parent = Split-Path $root -Parent
         if (-not $parent -or $parent -eq $root) { throw 'No PowerShell/Publish.ps1 above this file.' }
         $root = $parent
     }
-    $publishText = Get-Content (Join-Path $root 'PowerShell' 'Publish.ps1') -Raw
+    $publishText = Get-Content -LiteralPath (Join-Path $root 'PowerShell' 'Publish.ps1') -Raw
     $hasSiteMap = $publishText.Contains('SkipSiteMap')
     # The steps the project's Publish.ps1 has, so each site's own are tested and Task Proxy's are not asked of a site.
     $hasNative = $publishText.Contains('native/Cargo.toml')
@@ -24,9 +24,9 @@ BeforeDiscovery {
 
 BeforeAll {
     $root = $PSScriptRoot
-    while (-not (Test-Path (Join-Path $root 'PowerShell' 'Publish.ps1'))) { $root = Split-Path $root -Parent }
+    while (-not (Test-Path -LiteralPath (Join-Path $root 'PowerShell' 'Publish.ps1'))) { $root = Split-Path $root -Parent }
     $scripts = Join-Path $root 'PowerShell'
-    $publishHasSiteMap = (Get-Content (Join-Path $scripts 'Publish.ps1') -Raw).Contains('SkipSiteMap')
+    $publishHasSiteMap = (Get-Content -LiteralPath (Join-Path $scripts 'Publish.ps1') -Raw).Contains('SkipSiteMap')
     $temps = [System.Collections.Generic.List[string]]::new()
 
     # Programs these tests start get the same environment wherever the tests run: the run's own settings, such as CI's
@@ -59,11 +59,13 @@ BeforeAll {
     function Invoke-Script([string]$WorkingDirectory, [string]$Script, [string[]]$Arguments = @(), [hashtable]$Environment = @{}) {
         Invoke-Program 'pwsh' (@('-NoProfile', '-NonInteractive', '-File', $Script) + $Arguments) $WorkingDirectory $Environment
     }
-    function New-TempFolder {
+    <# A temporary folder with a PowerShell folder in it; with -Name, a folder of that name inside one. #>
+    function New-TempFolder([string]$Name) {
         $dir = [System.IO.Directory]::CreateTempSubdirectory('scripts-tests-').FullName
         # The real path, as the scripts see their folder (macOS's temporary folder is behind a link).
         if (-not $IsWindows) { $dir = (& realpath $dir) }
         $temps.Add($dir)
+        if ($Name) { $dir = (New-Item -ItemType Directory -Path (Join-Path $dir $Name)).FullName }
         New-Item -ItemType Directory -Path (Join-Path $dir 'PowerShell') | Out-Null
         $dir
     }
@@ -74,7 +76,7 @@ BeforeAll {
     }
     function Read-File([string]$Dir, [string]$Path) { [System.IO.File]::ReadAllText((Join-Path $Dir $Path)) }
     function Read-Lines([string]$Path) {
-        if (-not (Test-Path $Path)) { return , @() }
+        if (-not (Test-Path -LiteralPath $Path)) { return , @() }
         , @(([System.IO.File]::ReadAllText($Path)).Trim() -split '\r?\n')
     }
     <# A folder of stand-in programs (a shell script and a .cmd for each), and the PATH that finds them first. #>
@@ -105,7 +107,7 @@ Describe 'Publish.ps1' {
         function Get-Stub([string]$Name) {
             @'
 param([switch]$major, [switch]$minor)
-"{name} major=$major minor=$minor in=$((Get-Location).Path)" | Add-Content -Path $env:PUBLISH_LOG
+"{name} major=$major minor=$minor in=$((Get-Location).Path)" | Add-Content -LiteralPath $env:PUBLISH_LOG
 if ($env:PUBLISH_SAY -eq '{name}') { & (Get-Process -Id $PID).Path -NoProfile -Command "'{name} printed this'" }
 if ($env:PUBLISH_FAIL -eq '{name}') { exit 3 }
 if ($env:PUBLISH_THROW -eq '{name}') { throw '{name} broke' }
@@ -119,7 +121,7 @@ if ($env:PUBLISH_THROW -eq '{name}') { throw '{name} broke' }
         # tests run.
         function Invoke-Publish([string[]]$Arguments = @(), [hashtable]$Environment = @{}, [hashtable]$Files = @{}) {
             $dir = New-TempFolder
-            Copy-Item (Join-Path $scripts 'Publish.ps1') (Join-Path $dir 'PowerShell' 'Publish.ps1')
+            Copy-Item -LiteralPath (Join-Path $scripts 'Publish.ps1') -Destination (Join-Path $dir 'PowerShell' 'Publish.ps1')
             foreach ($step in 'IncrementVersion', 'Minify', 'BuildSiteMap', 'TestScripts') { Write-File $dir "PowerShell/$step.ps1" (Get-Stub $step) }
             foreach ($path in $Files.Keys) { Write-File $dir $path $Files[$path] }
             $log = Join-Path $dir 'publish.log'
@@ -424,12 +426,12 @@ globalThis.result = addTogether(2, 3);
 '@
         function Invoke-Minify([hashtable]$Files, [string[]]$Arguments = @()) {
             $dir = New-TempFolder
-            Copy-Item (Join-Path $scripts 'Minify.ps1') (Join-Path $dir 'PowerShell' 'Minify.ps1')
+            Copy-Item -LiteralPath (Join-Path $scripts 'Minify.ps1') -Destination (Join-Path $dir 'PowerShell' 'Minify.ps1')
             foreach ($path in $Files.Keys) { Write-File $dir $path $Files[$path] }
             $result = Invoke-Script $dir (Join-Path $dir 'PowerShell' 'Minify.ps1') $Arguments
             $result | Add-Member -NotePropertyName Dir -NotePropertyValue $dir -PassThru
         }
-        function Test-Has($Result, [string]$Path) { Test-Path (Join-Path $Result.Dir $Path) }
+        function Test-Has($Result, [string]$Path) { Test-Path -LiteralPath (Join-Path $Result.Dir $Path) }
         <# What a minified script leaves in globalThis.result when Node runs it. #>
         function Get-Ran($Result, [string]$Path) {
             $run = Invoke-Program 'node' @('-e', "const s = {}; require('vm').runInNewContext(require('fs').readFileSync(process.argv[1], 'utf8'), s); process.stdout.write(String(s.result));", (Join-Path $Result.Dir $Path)) $Result.Dir
@@ -502,7 +504,7 @@ Describe 'IncrementVersion.ps1' {
         # The version is in the service worker, or for an app with none, its native/Cargo.toml (Task Proxy). The files
         # that hold it are found with git, so this works the same in every repo without listing each one's files here.
         $worker = 'webapp/root_files/service-worker.js', 'cdn/service-worker.js', 'root_files/service-worker.js' |
-            Where-Object { Test-Path (Join-Path $root $_) } | Select-Object -First 1
+            Where-Object { Test-Path -LiteralPath (Join-Path $root $_) } | Select-Object -First 1
         $current = if ($worker) {
             [regex]::Match((Read-File $root $worker), "currentVersion = '([^']+)'").Groups[1].Value
         }
@@ -514,7 +516,7 @@ Describe 'IncrementVersion.ps1' {
         function New-VersionFolder {
             $dir = New-TempFolder
             # Some versions of it load helper scripts from beside it.
-            Get-ChildItem $scripts -Filter '*.ps1' | ForEach-Object { Copy-Item $_.FullName (Join-Path $dir 'PowerShell' $_.Name) }
+            Get-ChildItem -LiteralPath $scripts -Filter '*.ps1' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dir 'PowerShell' $_.Name) }
             $dir
         }
     }
@@ -531,12 +533,24 @@ Describe 'IncrementVersion.ps1' {
     }
 }
 
+Describe 'TestScripts.ps1' {
+    It 'runs the tests from a folder named with [ ] in it, which is never read as a wildcard' {
+        # (2026-12-10: Push-Location read the folder's [ ] as a wildcard, found no such folder, and no test ran)
+        $dir = New-TempFolder -Name 'a [b] c'
+        Copy-Item -LiteralPath (Join-Path $scripts 'TestScripts.ps1') -Destination (Join-Path $dir 'PowerShell' 'TestScripts.ps1')
+        Write-File $dir 'tests/powershell/One.Tests.ps1' "Describe 'one' { It 'passes' { 1 | Should -Be 1 } }`n"
+        $result = Invoke-Script $dir (Join-Path $dir 'PowerShell' 'TestScripts.ps1')
+        $result.Code | Should -Be 0 -Because $result.Output
+        $result.Output | Should -MatchExactly (Text 'Tests Passed: 1,')
+    }
+}
+
 Describe 'StressTests.ps1' {
     BeforeAll {
         # A project in a git repo, with a stand-in npx first on the PATH that logs what it was asked to run, or fails.
-        function New-Project([hashtable]$Files = @{}, [hashtable]$OldFiles = @{}, [hashtable]$Commands = @{ test = 'playwright test --project=live-cdn' }) {
-            $dir = New-TempFolder
-            Copy-Item (Join-Path $scripts 'StressTests.ps1') (Join-Path $dir 'PowerShell' 'StressTests.ps1')
+        function New-Project([hashtable]$Files = @{}, [hashtable]$OldFiles = @{}, [hashtable]$Commands = @{ test = 'playwright test --project=live-cdn' }, [string]$Name) {
+            $dir = New-TempFolder -Name $Name
+            Copy-Item -LiteralPath (Join-Path $scripts 'StressTests.ps1') -Destination (Join-Path $dir 'PowerShell' 'StressTests.ps1')
             Write-File $dir 'package.json' (@{ name = 'stress-tests'; private = $true; scripts = $Commands } | ConvertTo-Json)
             $git = {
                 param([string[]]$Arguments, [hashtable]$Environment = @{})
@@ -591,6 +605,13 @@ Describe 'StressTests.ps1' {
         $result.Output | Should -MatchExactly (Text 'Every test passed 10 times under load.')
     }
 
+    It 'runs from a folder named with [ ] in it, which is never read as a wildcard' {
+        # (2026-12-10: Push-Location read the folder's [ ] as a wildcard, found no such folder, and the script stopped)
+        $result = Invoke-Stress (New-Project -Files @{ 'webapp/page.md' = 'new' } -Name 'a [b] c')
+        $result.Code | Should -Be 0 -Because $result.Output
+        $result.Ran.Count | Should -Be 1
+    }
+
     It 'work not committed yet counts as a change' {
         $project = New-Project
         Write-File $project.Dir 'webapp/new.md' 'not committed'
@@ -641,7 +662,7 @@ Describe 'StressTests.ps1 with Rust tests' {
         # stand-in that logs what it was asked and where, and says a test failed when asked to.
         function New-RustProject([hashtable]$Files = @{}) {
             $dir = New-TempFolder
-            Copy-Item (Join-Path $scripts 'StressTests.ps1') (Join-Path $dir 'PowerShell' 'StressTests.ps1')
+            Copy-Item -LiteralPath (Join-Path $scripts 'StressTests.ps1') -Destination (Join-Path $dir 'PowerShell' 'StressTests.ps1')
             Write-File $dir 'Cargo.toml' "[workspace]`nmembers = [`"app`"]`n"
             $git = {
                 param([string[]]$Arguments, [hashtable]$Environment = @{})

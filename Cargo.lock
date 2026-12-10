@@ -241,9 +241,9 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "chrono"
-version = "0.4.45"
+version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
  "js-sys",
@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "webapp"
-version = "0.1.51"
+version = "0.1.52"
 dependencies = [
  "webui",
 ]
@@ -1063,7 +1063,7 @@ dependencies = [
 [[package]]
 name = "webui"
 version = "0.11.19"
-source = "git+https://github.com/StoicDreams/WebUI?branch=main#7b48a502c25aed8b4fdeeec1306bae2b27d2a738"
+source = "git+https://github.com/StoicDreams/WebUI?branch=main#d554f04d27b2239f68855a9c95a3d2159f58f5eb"
 dependencies = [
  "async-std",
  "chrono",
@@ -1087,7 +1087,7 @@ dependencies = [
 [[package]]
 name = "webui_procs"
 version = "0.11.13"
-source = "git+https://github.com/StoicDreams/WebUI?branch=main#7b48a502c25aed8b4fdeeec1306bae2b27d2a738"
+source = "git+https://github.com/StoicDreams/WebUI?branch=main#d554f04d27b2239f68855a9c95a3d2159f58f5eb"
 
 [[package]]
 name = "windows-core"
