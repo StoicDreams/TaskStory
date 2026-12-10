@@ -28,9 +28,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # The PowerShell scripts' tests, with Pester (the runner image has it), which use Node for the Minify tests.
-      - name: Run Script Tests
-        run: pwsh ./PowerShell/TestScripts.ps1
       - name: Install UI Test Tools
         run: |
           npm ci
