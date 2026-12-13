@@ -86,6 +86,57 @@ function Invoke-Check([string]$Name, [scriptblock]$Command) {
     if ($LASTEXITCODE) { throw "$Name failed with exit code $LASTEXITCODE." }
 }
 
+# Checks that don't need each other's results, run at the same time: each in a PowerShell of its own, from this folder,
+# with this one's environment, given as @{ Name; Command } (PowerShell, as text). Each one's output is shown once it
+# ends, in the order given, so outputs never interleave, and every one that failed is named when Publish fails.
+function Invoke-Together([object[]]$Checks) {
+    $Checks = @($Checks | Where-Object { $_ })
+    if ($Checks.Count -eq 0) { return }
+    # PowerShell for them: pwsh where it's installed, else Proxy Terminal's proxsh, else this one
+    $shell = (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $shell) { $shell = (Get-Command proxsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+    if (-not $shell) { $shell = (Get-Process -Id $PID).Path }
+    $work = [System.IO.Directory]::CreateTempSubdirectory('publish-checks-').FullName
+    $here = (Get-Location).ProviderPath
+    try {
+        $started = for ($at = 0; $at -lt $Checks.Count; $at++) {
+            $check = $Checks[$at]
+            $script = Join-Path $work "check-$at.ps1"
+            # (Its errors are read with its output, as text, as Invoke-Check reads them)
+            Set-Content -LiteralPath $script -Value @(
+                "Set-Location -LiteralPath $(ConvertTo-Quoted $here)"
+                '$global:LASTEXITCODE = 0'
+                "& { $($check.Command) } 2>&1 | ForEach-Object { `"`$_`" }"
+                'exit $LASTEXITCODE'
+            )
+            Write-Host "== $($check.Name) (started)" -ForegroundColor Cyan
+            $output = Join-Path $work "check-$at.out"
+            $errors = Join-Path $work "check-$at.err"
+            $process = Start-Process -FilePath $shell -ArgumentList "-NoProfile -NonInteractive -File `"$script`"" -RedirectStandardOutput $output -RedirectStandardError $errors -PassThru -NoNewWindow
+            [pscustomobject]@{ Name = $check.Name; Output = $output; Errors = $errors; Process = $process }
+        }
+        $failed = foreach ($run in $started) {
+            $run.Process.WaitForExit()
+            Write-Host "== $($run.Name)" -ForegroundColor Cyan
+            foreach ($file in $run.Output, $run.Errors) {
+                if ((Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).Length -gt 0) { Get-Content -LiteralPath $file | Out-Host }
+            }
+            if ($run.Process.ExitCode) { "$($run.Name) failed with exit code $($run.Process.ExitCode)." }
+        }
+        if ($failed) {
+            # (Each on a line of its own, as the error's own text is wrapped)
+            foreach ($line in $failed) { Write-Host $line -ForegroundColor Red }
+            throw ($failed -join ' ')
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Text as a PowerShell string that reads as it is.
+function ConvertTo-Quoted([string]$Text) { "'" + $Text.Replace("'", "''") + "'" }
+
 # Components that call webui.worker load the Rust code from webapp/pkg in the UI tests.
 function Test-UsesWorker {
     if (-not (Test-Path 'webapp/wc')) { return $false }
@@ -141,32 +192,34 @@ function Build-Pages {
 }
 
 # The same tests the deploy workflow runs, found from the project, so a push that would fail CI is caught here first.
+# What they need is built first, one thing after another; then the tests themselves all run at once (Invoke-Together).
 function Invoke-Tests {
+    $checks = [System.Collections.Generic.List[object]]::new()
     # The PowerShell scripts' tests, with Pester (TestScripts.ps1).
-    if (Test-Path 'tests/powershell') { Invoke-Step "Run the scripts' tests" 'TestScripts.ps1' }
+    if (Test-Path 'tests/powershell') { $checks.Add(@{ Name = "Run the scripts' tests"; Command = "& $(ConvertTo-Quoted (Join-Path $PSScriptRoot 'TestScripts.ps1'))" }) }
     if (Test-Path 'src-tauri') {
         # The backend embeds dist/, so it has to exist before the Rust tests compile.
         if (-not (Test-Path 'dist')) { Invoke-Check 'Build the frontend' { trunk build } }
-        Invoke-Check 'Run the Rust tests' { cargo test -p taskproxy }
+        $checks.Add(@{ Name = 'Run the Rust tests'; Command = 'cargo test -p taskproxy' })
     }
     elseif (Test-Path 'Cargo.toml') {
-        Invoke-Check 'Run the Rust tests' { cargo test }
+        $checks.Add(@{ Name = 'Run the Rust tests'; Command = 'cargo test' })
     }
     if (Test-Path 'package.json') {
         if (-not (Test-Path 'node_modules') -and (Test-Path 'package-lock.json')) { Invoke-Check 'Install the test tools' { npm ci } }
         if (Test-UsesWorker) { Build-Worker }
         $scripts = (Get-Content 'package.json' -Raw | ConvertFrom-Json).scripts
         # Playwright reads CI, which turns on the same retries and checks the deploy workflow gets.
-        $previousCI = $env:CI
-        $env:CI = 'true'
-        try {
-            if ($scripts.'test:min') { Invoke-Check 'Run the UI tests on the minified files' { npm run test:min } }
-            elseif ($scripts.test) { Invoke-Check 'Run the UI tests' { npm test } }
+        $ci = "`$env:CI = 'true'; "
+        if ($scripts.'test:min') { $checks.Add(@{ Name = 'Run the UI tests on the minified files'; Command = "${ci}npm run test:min" }) }
+        # (test as the unit tests then the browser tests: the two at once)
+        elseif ($scripts.'test:unit' -and $scripts.'test:browser' -and $scripts.test -eq "$($scripts.'test:unit') && $($scripts.'test:browser')") {
+            $checks.Add(@{ Name = 'Run the unit tests'; Command = "${ci}npm run test:unit" })
+            $checks.Add(@{ Name = 'Run the browser tests'; Command = "${ci}npm run test:browser" })
         }
-        finally {
-            $env:CI = $previousCI
-        }
+        elseif ($scripts.test) { $checks.Add(@{ Name = 'Run the UI tests'; Command = "${ci}npm test" }) }
     }
+    Invoke-Together $checks
 }
 
 $startedIn = (Get-Location).ProviderPath

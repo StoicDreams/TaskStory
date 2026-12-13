@@ -43,8 +43,8 @@ export default defineConfig({
     // A check stops waiting as soon as it passes, so these limits cost nothing when tests pass. They are long enough
     // that a machine busy with other work only slows a run down, and never fails it; a check that can never pass still
     // fails, just later.
-    timeout: 60000,
-    expect: { timeout: 15000 },
+    timeout: 180000,
+    expect: { timeout: 60000 },
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
         // Nothing listens here. Tests answer every request from webapp/ (see tests/support/site.mjs).

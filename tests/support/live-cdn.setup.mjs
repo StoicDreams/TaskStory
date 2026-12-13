@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 // This file is the same in every site. playwright.config.mjs and vitest.config.mjs run it as globalSetup.
 
 const LIVE_CDN_ORIGIN = 'https://cdn.myfi.ws';
-export const LIVE_CDN_CACHE = fileURLToPath(new URL('../../node_modules/.cache/live-cdn', import.meta.url));
+// Vitest's run and Playwright's each keep their own copy (live-cdn-vitest and live-cdn), so the two running at once,
+// as Task Proxy runs them, never delete or rewrite the files the other is serving.
+export const LIVE_CDN_CACHE = fileURLToPath(new URL(`../../node_modules/.cache/${process.env.VITEST ? 'live-cdn-vitest' : 'live-cdn'}`, import.meta.url));
 const ATTEMPTS = 4;
 const TIMEOUT = 15000;
 const AT_ONCE = 16;

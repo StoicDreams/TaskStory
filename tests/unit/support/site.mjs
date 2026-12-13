@@ -53,7 +53,8 @@ const LIVE_CDN_ORIGIN = 'https://cdn.myfi.ws';
 const CDN_ORIGINS = new Set([LIVE_CDN_ORIGIN, 'http://localhost:3180']);
 // A MyFiCDN checkout's cdn folder (npm run test:local-cdn), or the live CDN files downloaded for this run.
 const LOCAL_CDN = process.env.WEBUI_CDN_ROOT;
-const LIVE_CDN_CACHE = join(SITE_ROOT, 'node_modules', '.cache', 'live-cdn');
+// (Vitest's own copy, apart from Playwright's: live-cdn.setup.mjs)
+const LIVE_CDN_CACHE = join(SITE_ROOT, 'node_modules', '.cache', 'live-cdn-vitest');
 // The window size the browser tests use, which pages read for their wide layout.
 const VIEWPORT = { width: 1280, height: 720 };
 // Messages that are expected in jsdom and say nothing about the code under test.
@@ -410,7 +411,7 @@ export const test = base.extend({
         const files = new Set();
         const record = file => {
             const path = fromRoot(resolve(file));
-            if (!path.startsWith('node_modules/') || path.startsWith('node_modules/.cache/live-cdn/')) files.add(path);
+            if (!path.startsWith('node_modules/') || path.startsWith('node_modules/.cache/live-cdn-vitest/')) files.add(path);
         };
         onTestFinished(({ task }) => {
             recordRead = null;

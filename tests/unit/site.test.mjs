@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from 'vitest';
 import {
@@ -225,4 +225,20 @@ test.describe('search index', () => {
             ...pages.map(({ file }) => readFileSync(file)));
         expect(readJson(INDEX).source, REBUILD).toBe(source);
     });
+});
+
+// Vitest and Playwright each download the live CDN's files before their run. They ran one after the other; Task Proxy
+// runs them at the same time, so each keeps its own copy: in one folder, each run's setup deleted the files the other
+// run was serving (2026-12-11).
+test('Vitest and Playwright keep their own copies of the live CDN, so they can run at once', async () => {
+    const { LIVE_CDN_CACHE: vitests } = await import('../support/live-cdn.setup.mjs');
+    const vitest = process.env.VITEST;
+    delete process.env.VITEST;
+    try {
+        const { LIVE_CDN_CACHE: playwrights } = await import('../support/live-cdn.setup.mjs?as-playwright');
+        expect(basename(vitests)).toBe('live-cdn-vitest');
+        expect(basename(playwrights)).toBe('live-cdn');
+    } finally {
+        process.env.VITEST = vitest;
+    }
 });
