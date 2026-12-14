@@ -158,9 +158,9 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "autocfg"
-version = "1.5.1"
+version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "bitflags"
@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "webapp"
-version = "0.1.53"
+version = "0.1.54"
 dependencies = [
  "webui",
 ]
@@ -1063,7 +1063,7 @@ dependencies = [
 [[package]]
 name = "webui"
 version = "0.11.19"
-source = "git+https://github.com/StoicDreams/WebUI?branch=main#d554f04d27b2239f68855a9c95a3d2159f58f5eb"
+source = "git+https://github.com/StoicDreams/WebUI?branch=main#321c8e2a16838d6cb5f9cf22e56bacf304825278"
 dependencies = [
  "async-std",
  "chrono",
@@ -1087,7 +1087,7 @@ dependencies = [
 [[package]]
 name = "webui_procs"
 version = "0.11.13"
-source = "git+https://github.com/StoicDreams/WebUI?branch=main#d554f04d27b2239f68855a9c95a3d2159f58f5eb"
+source = "git+https://github.com/StoicDreams/WebUI?branch=main#321c8e2a16838d6cb5f9cf22e56bacf304825278"
 
 [[package]]
 name = "windows-core"

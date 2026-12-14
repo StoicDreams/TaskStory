@@ -2,7 +2,15 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 
 // jsdom's link from the page's objects to its own, used only to mark the events a browser would send as trusted.
-const idl = createRequire(import.meta.url)('jsdom/lib/generated/idl/utils.js');
+// It is not part of jsdom's public API: 31.3 renamed its file, and projects can have a version from either side of that.
+const idl = (require => {
+    try {
+        return require('jsdom/lib/generated/idl/webidl2js-internals.js');
+    } catch (error) {
+        if (error.code !== 'MODULE_NOT_FOUND') throw error;
+        return require('jsdom/lib/generated/idl/utils.js');
+    }
+})(createRequire(import.meta.url));
 // Browser APIs jsdom does not have, with the smallest stand-ins that keep components working. They never invent
 // layout: observers report nothing changing size, and an element observed for visibility is in view while it shows.
 
