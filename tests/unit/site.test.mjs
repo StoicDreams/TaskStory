@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import {
     WEBAPP, ROOT_FILES, readJson, readText, siteOrigin, pageFiles, routeToFile, navRoutes, sitemapUrls,
     screenshotRoutes, pageRoutes, pageScreenshotFile, isDynamicRoute, resolveSiteFile, relativeToSite,
@@ -240,5 +241,42 @@ test('Vitest and Playwright keep their own copies of the live CDN, so they can r
         expect(basename(playwrights)).toBe('live-cdn');
     } finally {
         process.env.VITEST = vitest;
+    }
+});
+
+// Publish's screenshots and the tests Task Proxy runs can both be using Playwright's copy (2026-12-15).
+test('downloading the framework never takes a file from a run already using it', async () => {
+    const { downloadFramework } = await import('../support/live-cdn.setup.mjs');
+    const dir = mkdtempSync(join(tmpdir(), 'live-cdn-'));
+    const old = { 'webui/loader.min.js': 'old loader', 'webui/app.min.js': 'old app', 'd/page.md': 'old page', 'd/gone.md': 'old gone page' };
+    for (const [path, body] of Object.entries(old)) {
+        mkdirSync(join(dir, path, '..'), { recursive: true });
+        writeFileSync(join(dir, path), body);
+    }
+    const problems = [];
+    const answers = { 'webui/components.json': '["webui-app"]', 'icons/all.json': '[]', 'd/gone.md': null };
+    vi.stubGlobal('fetch', async url => {
+        const path = new URL(url).pathname.slice(1);
+        // What another run would read at this moment: every file, whole, as it was or as it is now.
+        for (const [file, body] of Object.entries(old)) {
+            const now = existsSync(join(dir, file)) ? readFileSync(join(dir, file), 'utf8') : null;
+            if (now !== body && now !== `new ${file}` && !(now === null && answers[file] === null)) problems.push(`${file}: ${now}`);
+        }
+        const body = path in answers ? answers[path] : `new ${path}`;
+        return new Response(body, { status: body === null ? 404 : 200 });
+    });
+    try {
+        await downloadFramework(dir);
+        expect(problems).toEqual([]);
+        const read = path => readFileSync(join(dir, path), 'utf8');
+        expect(read('webui/loader.min.js')).toBe('new webui/loader.min.js');
+        expect(read('webui/app.min.js')).toBe('new webui/app.min.js');
+        expect(read('d/page.md')).toBe('new d/page.md');
+        expect(existsSync(join(dir, 'd/gone.md'))).toBe(false);
+        expect(Object.keys(readJson(join(dir, 'index.json')))).toContain('webui/app.min.js');
+        expect(readdirSync(dir, { recursive: true }).filter(name => `${name}`.endsWith('.partial'))).toEqual([]);
+    } finally {
+        vi.unstubAllGlobals();
+        rmSync(dir, { recursive: true, force: true });
     }
 });

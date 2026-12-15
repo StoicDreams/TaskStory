@@ -1,11 +1,13 @@
 /* A list of selectable entries that can be reordered by dragging, or with Alt+Arrow Up and Alt+Arrow Down.
- * Set .items to [{ id, label, mark, detail }] (mark "bug" highlights the entry, "done" crosses it out, detail is a smaller second line) and .selected to an id.
+ * Set .items to [{ id, label, mark, detail, badge, theme }] (mark "bug" highlights the entry, "done" crosses it out, detail is a
+ * smaller second line, and badge is a short label such as a status, in a theme's colors) and .selected to an id.
  * Fires "select" (detail.id) and "reorder" (detail.ids).
  * Candidate for MyFiCDN after the POC.
  */
 "use strict"
 {
     webui.define('app-sortable-list', {
+        preload: 'badge',
         attr: ['label', 'empty'],
         flags: ['nosort'],
         constructor() {
@@ -82,7 +84,7 @@
             items: {
                 get() { return this._items.map(i => Object.assign({}, i)); },
                 set(list) {
-                    const next = Array.isArray(list) ? list.map(i => ({ id: `${i.id}`, label: `${i.label || ''}`, mark: i.mark || '', detail: `${i.detail || ''}` })) : [];
+                    const next = Array.isArray(list) ? list.map(i => ({ id: `${i.id}`, label: `${i.label || ''}`, mark: i.mark || '', detail: `${i.detail || ''}`, badge: `${i.badge || ''}`, theme: i.theme || 'shade' })) : [];
                     if (webui.isEqual(next, this._items)) return;
                     this._items = next;
                     this.render();
@@ -137,7 +139,11 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.dataset.id = item.id;
-                btn.innerText = item.label || '(no name)';
+                const line = webui.create('span', { class: 'line' });
+                line.appendChild(webui.create('span', { class: 'name', text: item.label || '(no name)' }));
+                // The space keeps the name and badge apart for screen readers.
+                if (item.badge) line.append(' ', webui.create('webui-badge', { theme: item.theme, text: item.badge }));
+                btn.appendChild(line);
                 if (item.detail) btn.appendChild(webui.create('span', { class: 'detail', text: item.detail }));
                 if (item.id === t._selected) btn.setAttribute('aria-current', 'true');
                 if (sortable) btn.setAttribute('aria-describedby', t._hint.id);
@@ -190,9 +196,14 @@ cursor:pointer;
 li[data-mark="bug"] button {
 border-left-color:var(--color-danger);
 }
-li[data-mark="done"] button {
+li[data-mark="done"] .name {
 text-decoration:line-through;
-opacity:0.75;
+}
+.line {
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:0.5em;
 }
 button[aria-current="true"] {
 background-color:var(--color-info);

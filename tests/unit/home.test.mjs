@@ -55,6 +55,20 @@ test.describe('marketing pages', () => {
         expect(redirect).toBeLessThan(config.indexOf('<rule name="Rewrite To SPA"'));
     });
 
+    test('the old features pages redirect to problems', () => {
+        const config = readText(join(ROOT_FILES, 'web.config'));
+        const redirect = config.indexOf('<match url="^(help/)?features/?$"');
+        expect(redirect, 'web.config needs a redirect rule for the old addresses').toBeGreaterThan(-1);
+        expect(config.slice(redirect, config.indexOf('</rule>', redirect))).toContain('url="/{R:1}problems" redirectType="Permanent"');
+        expect(redirect).toBeLessThan(config.indexOf('<rule name="Rewrite To SPA"'));
+    });
+
+    test('the home page offers the demo', async ({ page }) => {
+        await openPage(page, '/');
+        await page.locator('app-hero').getByRole('link', { name: 'Try the Demo' }).click();
+        await expect(page.locator('app-workspace')).toContainText('Demo: you are Alex');
+    });
+
     test('Read about CASE opens the CASE page on softwarestandards.dev', async ({ page }) => {
         await page.route('https://www.softwarestandards.dev/**', route => route.fulfill({ contentType: 'text/html', body: '<p>CASE</p>' }));
         await openPage(page, '/');

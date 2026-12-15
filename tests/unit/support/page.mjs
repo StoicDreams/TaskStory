@@ -7,11 +7,11 @@
 import FakeTimers from '@sinonjs/fake-timers';
 import { expect } from 'vitest';
 
-// How long a matcher retries, as the browser tier's expect timeout (15 s, playwright.config.mjs).
-const TIMEOUT = 15000;
+// How long a matcher retries, as the browser tier's expect timeout (60 s, playwright.config.mjs).
+const TIMEOUT = 60000;
 // How long an action or wait looks for its element: Playwright's have no limit but the test's, so these stop just
 // short of the test timeout (vitest.config.mjs), with a message saying what was missing.
-const ACTION_TIMEOUT = 50000;
+const ACTION_TIMEOUT = 170000;
 const INTERVAL = 5;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

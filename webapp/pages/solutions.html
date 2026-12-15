@@ -17,7 +17,7 @@
 			gtag('config', 'G-QX5XYHV99J');
 		}
 	</script>
-	<title>Solution Manager</title>
+	<title>Solutions</title>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="robots" content="index, follow">
@@ -53,40 +53,42 @@
 	<meta name="theme-color" content="#c1570b" />
 
 	<meta name="author" content="Erik Gassler">
-	<meta name="description" content="Track every solution tried for a problem, with your investigation, testing results, and developer notes, each tagged to the problem it answers.">
+	<meta name="description" content="Track every solution tried for a problem, with your investigation, testing results, and developer notes, each linked to the problem it answers.">
 
 	<meta property="og:image" content="https://www.taskstory.com/img/share.png">
 	<meta property="og:image:width" content="1200">
 	<meta property="og:image:height" content="630">
 	<meta property="og:image:alt" content="Task Story: Track the problem, not just the ticket.">
-	<meta property="og:title" content="Solution Manager">
+	<meta property="og:title" content="Solutions">
 	<meta property="og:url" content="https://www.taskstory.com/solutions">
-	<meta property="og:description" content="Track every solution tried for a problem, with your investigation, testing results, and developer notes, each tagged to the problem it answers.">
+	<meta property="og:description" content="Track every solution tried for a problem, with your investigation, testing results, and developer notes, each linked to the problem it answers.">
 
 	<meta name="twitter:card" content="summary_large_image">
-	<meta name="twitter:title" content="Solution Manager">
+	<meta name="twitter:title" content="Solutions">
 	<meta name="twitter:url" content="https://www.taskstory.com/solutions">
 	<meta name="twitter:site" content="@stoicdreamsllc">
-	<meta name="twitter:description" content="Track every solution tried for a problem, with your investigation, testing results, and developer notes, each tagged to the problem it answers.">
+	<meta name="twitter:description" content="Track every solution tried for a problem, with your investigation, testing results, and developer notes, each linked to the problem it answers.">
 	<meta name="twitter:image" content="https://www.taskstory.com/img/share.png">
 	<link rel="canonical" href="https://www.taskstory.com/solutions" />
 	<link rel="modulepreload" href="https://cdn.myfi.ws/js/mdparse.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/account.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/board.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/dashboard.min.js" crossorigin="anonymous" />
-	<link rel="preload" as="script" href="/wc/item-manager.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/item.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/markdown-editor.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/plans.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/sortable-list.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/story-publisher.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/subscription.min.js" crossorigin="anonymous" />
-	<link rel="preload" as="script" href="/wc/tag-filter.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/tag-input.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/workspace.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alert.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alerts.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app-config.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/badge.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/button.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/content.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/data.min.js" crossorigin="anonymous" />
@@ -105,12 +107,15 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-help.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/paper.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/quote.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/select.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/split-panes.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/switch.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/tabs.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="13f0e5e5a1">
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/toggle-icon.min.js" crossorigin="anonymous" />
+	<meta name="webui-prerender" content="03138037c9">
 </head>
 
 <body>
@@ -131,7 +136,7 @@
 			<button aria-label="open navigation menu" data-toggleclass=".nav|open" class="elevation-10 pa-1 mx-1">
 				<webui-icon icon="hamburger"></webui-icon>
 			</button>
-			<h1 data-subscribe="page-title:innerHTML">Solution Manager</h1>
+			<h1 data-subscribe="page-title:innerHTML">Solutions</h1>
 			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
 			<webui-flex grow></webui-flex>
 			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">

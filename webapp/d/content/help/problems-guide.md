@@ -1,6 +1,6 @@
-## Problem manager
+## Problems
 
-The [problem manager](/problems) documents current problems. Each problem gets its own tag, such as `problem:homecontent`, and solutions with that tag belong to it.
+All work starts with a [problem](/problems). A problem is anything that needs solving: something people struggle with, or a feature or goal the project should reach. Click **New Problem** to add one, and choose its project if it has one.
 
 Use the **Summary** tab for an overall summary of the problem. Expect to update it the most as work on the problem goes on.
 
@@ -15,6 +15,8 @@ Use the **Summary** tab for an overall summary of the problem. Expect to update 
 
 Describe the problem from the user's point of view, and never prescribe a solution. See [declare and define the problem](/help/workflow).
 
-Only the problem's owner can save it. To take it over, remove the owner's `person:` tag and save.
+Click **Propose a Solution** to add a [solution](/help/solutions) to it. A problem has no status of its own, because its solutions do.
 
-When all its solutions are implemented or dropped, click **Publish** to turn the problem into a [story](/help/stories).
+Only the problem's owner can change it, choose its solution, or publish it. Click **Take Ownership** to take it over.
+
+Once every solution and task is finished, click **Publish Story** to turn the problem into a [story](/help/stories).

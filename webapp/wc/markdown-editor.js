@@ -95,28 +95,31 @@
                 t._previewBody.innerText = t.getAttribute('empty') || 'Nothing written yet.';
             }
         },
+        // Side by side when the editor itself is wide enough, which depends on the pane it is in rather than the window.
         shadowTemplate: `
+<div class="views">
 <slot name="editor"></slot>
 <slot name="preview"></slot>
+</div>
 <style type="text/css">
 :host {
+display:block;
+width:100%;
+container-type:inline-size;
+}
+.views {
 display:grid;
-grid-template-columns:1fr 1fr;
+grid-template-columns:minmax(0, 1fr);
 gap:var(--padding);
 align-items:start;
-width:100%;
-}
-:host([view="editor"]),
-:host([view="rendered"]) {
-grid-template-columns:1fr;
 }
 :host([view="editor"]) slot[name="preview"],
 :host([view="rendered"]) slot[name="editor"] {
 display:none;
 }
-@media (max-width: 800px) {
-:host {
-grid-template-columns:1fr;
+@container (min-width: 640px) {
+:host([view="both"]) .views {
+grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
 }
 }
 ::slotted([slot="preview"]) {

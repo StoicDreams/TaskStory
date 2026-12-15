@@ -17,9 +17,10 @@
 // of MyFiCDN's tests/unit/support files, shared with Task Proxy too.
 import { IDBCursor, IDBCursorWithValue, IDBDatabase, IDBFactory, IDBIndex, IDBKeyRange, IDBObjectStore, IDBOpenDBRequest, IDBRequest, IDBTransaction, IDBVersionChangeEvent } from 'fake-indexeddb';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { afterAll, test as base } from 'vitest';
+import { writeWhole } from '../../support/live-cdn.setup.mjs';
 import { reads } from '../../support/tracked-fs.mjs';
 import { MIME, ROOT_FILES, SITE_ROOT, readJson, resolveSiteFile, servedHtml } from '../../support/site-files.mjs';
 import { Locator, Page, pageExpect as expect } from './page.mjs';
@@ -82,10 +83,7 @@ async function downloadLiveCdn(pathname) {
                 const body = Buffer.from(await response.arrayBuffer());
                 if (response.status === 200) {
                     const file = normalize(join(LIVE_CDN_CACHE, decodeURIComponent(pathname)));
-                    if (file.startsWith(LIVE_CDN_CACHE + sep)) {
-                        mkdirSync(dirname(file), { recursive: true });
-                        writeFileSync(file, body);
-                    }
+                    if (file.startsWith(LIVE_CDN_CACHE + sep)) writeWhole(file, body);
                 }
                 return { status: response.status, type: response.headers.get('content-type'), body };
             }

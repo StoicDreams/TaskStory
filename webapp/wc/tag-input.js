@@ -1,5 +1,6 @@
 /* Tag chips with a text box: Enter adds a tag, each chip has a remove button, and chips are colored by tag type.
  * Fires cancelable "tag-add" and "tag-remove" events (detail.tag) before changing its own list, then "change".
+ * Set .suggestions to a list of tags to offer them while typing.
  * A parent that applies its own rules cancels those events and sets .tags itself.
  * Candidate for MyFiCDN as a general chip input after the POC.
  */
@@ -19,6 +20,9 @@
             t._chips = t.template.querySelector('.chips');
             t._input.id = `tag-input-${webui.uuid()}`;
             t._label.htmlFor = t._input.id;
+            t._options = t.template.querySelector('datalist');
+            t._options.id = `${t._input.id}-options`;
+            t._input.setAttribute('list', t._options.id);
             t._input.addEventListener('keydown', ev => {
                 if (ev.key !== 'Enter') return;
                 ev.preventDefault();
@@ -71,6 +75,13 @@
                     if (webui.isEqual(next, this._tags)) return;
                     this._tags = next;
                     this.render();
+                }
+            },
+            suggestions: {
+                get() { return Array.from(this._options.children, o => o.value); },
+                set(list) {
+                    if (webui.isEqual(list, this.suggestions)) return;
+                    this._options.replaceChildren(...list.map(tag => webui.create('option', { value: tag })));
                 }
             },
             value: {
@@ -151,6 +162,7 @@
 <div class="field">
 <label></label>
 <input type="text" autocomplete="off" />
+<datalist></datalist>
 <div class="helper"></div>
 </div>
 <div class="chips"></div>

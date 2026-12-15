@@ -1,7 +1,7 @@
 import { test, expect, ROOT_FILES } from '../tests/support/site.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dashboardPicture, pictureReady, stillPicture } from './sample-data.mjs';
+import { dashboardPicture, openItem, pictureReady, stillPicture } from './sample-data.mjs';
 
 // Captures the screenshots used on the public pages. Run it with PowerShell/screenshots.ps1 (Publish.ps1 does).
 // The app runs against the simulated API with sample data for one team, at a fixed date, so the images only change
@@ -34,41 +34,36 @@ test('screenshots for the public pages', async ({ page }) => {
         writeFileSync(join(OUT, 'dashboard.png'), await dashboardPicture(page));
     });
 
+    const board = page.locator('app-board');
+
     await test.step('problem', async () => {
         await open(page, '/problems');
-        const manager = page.locator('app-item-manager');
-        await manager.locator('app-sortable-list').getByRole('button', { name: 'Checkout Timeouts' }).click();
-        await expect(manager).toContainText('Problem: Checkout Timeouts');
-        await manager.locator('webui-switch').getByRole('radio', { name: 'Both' }).click();
+        await openItem(board, /Checkout Timeouts/);
+        // The home page shows this beside what a problem describes, so start at what is written.
+        await expect(board.locator('app-item')).toContainText('mostly business accounts');
+        await board.locator('app-item webui-tabs').evaluate(el => {
+            // Only the pane scrolls, so the page's header stays off the picture.
+            const pane = el.closest('app-item').assignedSlot.parentElement;
+            pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+        });
         await settle(page);
-        writeFileSync(join(OUT, 'problem.png'), await stillPicture(manager));
+        writeFileSync(join(OUT, 'problem.png'), await stillPicture(board));
     });
 
     await test.step('solutions', async () => {
-        await page.evaluate(() => window.taskStory.filter.set(['problem:checkouttimeouts']));
         await open(page, '/solutions');
-        const manager = page.locator('app-item-manager');
-        await expect(manager.locator('app-sortable-list').getByRole('button')).toHaveCount(3);
-        await expect(manager).toContainText('Solution: Cache Cart Totals');
+        await openItem(board, /Cache Cart Totals/);
         await settle(page);
-        writeFileSync(join(OUT, 'solutions.png'), await stillPicture(manager));
-        await page.evaluate(() => window.taskStory.filter.set([]));
+        writeFileSync(join(OUT, 'solutions.png'), await stillPicture(board));
     });
 
     await test.step('publish', async () => {
         await open(page, '/problems');
-        const manager = page.locator('app-item-manager');
-        await manager.locator('app-sortable-list').getByRole('button', { name: 'Checkout Timeouts' }).click();
-        await expect(manager).toContainText('Problem: Checkout Timeouts');
-        // The dialog sizes its text boxes when it opens, so have the fonts in before it does.
+        await openItem(board, /Order Status Is Hard To Find/);
+        // The dialog sizes its content when it opens, so have the fonts in before it does.
         await pictureReady(page);
-        await manager.getByRole('button', { name: 'Publish' }).click();
-        const publisher = page.locator('app-story-publisher');
-        await expect(publisher).toContainText('Upgrade Payment SDK');
-        await publisher.getByRole('button', { name: 'Upgrade Payment SDK: Implemented. Toggle' }).click();
-        await publisher.getByRole('button', { name: 'Queue Tax Lookups: Implemented. Toggle' }).click();
-        // Start at the solutions, where each is marked as implemented or dropped.
-        await publisher.getByRole('button', { name: 'Cache Cart Totals: Implemented. Toggle' }).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+        await board.getByRole('button', { name: 'Publish Story' }).click();
+        await expect(page.locator('app-story-publisher')).toContainText('Show Status On The Home Screen');
         await settle(page);
         writeFileSync(join(OUT, 'publish.png'), await stillPicture(page));
         await page.keyboard.press('Escape');
@@ -76,15 +71,10 @@ test('screenshots for the public pages', async ({ page }) => {
 
     await test.step('story', async () => {
         await open(page, '/stories');
-        const manager = page.locator('app-item-manager');
-        await expect(manager).toContainText('Login Emails Arrive Late');
-        await expect(manager).toContainText('Send From Background Job');
-        await manager.scrollIntoViewIfNeeded();
-        await manager.evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+        await openItem(board, /Login Emails Arrive Late/);
+        await expect(board).toContainText('Send From Background Job');
         await settle(page);
-        // A story is long, so keep its top: the title, tags, and the start of the problem.
-        const box = await manager.boundingBox();
-        writeFileSync(join(OUT, 'story.png'), await stillPicture(page, { clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 720) } }));
+        writeFileSync(join(OUT, 'story.png'), await stillPicture(board));
     });
 
     await test.step('share image', async () => {

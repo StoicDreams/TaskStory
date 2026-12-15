@@ -42,6 +42,16 @@ test.describe('app-tag-input', () => {
         await expect.poll(() => page.evaluate(() => document.querySelector('app-tag-input').tags)).toEqual(['custom-x']);
     });
 
+    test('offers suggestions while typing', async ({ page }) => {
+        await mount(page, '<app-tag-input label="Tags"></app-tag-input>');
+        await page.evaluate(() => { document.querySelector('app-tag-input').suggestions = ['design', 'search']; });
+        await expect(page.locator('app-tag-input').getByLabel('Tags')).toHaveAttribute('list', /.+/);
+        await expect.poll(() => page.evaluate(() => {
+            const input = document.querySelector('app-tag-input').shadowRoot?.querySelector('input') || document.querySelector('app-tag-input input');
+            return Array.from(input.getRootNode().getElementById(input.getAttribute('list')).options, o => o.value);
+        })).toEqual(['design', 'search']);
+    });
+
     test('readonly shows chips without a text box or remove buttons', async ({ page }) => {
         await mount(page, '<app-tag-input label="Tags" readonly></app-tag-input>');
         await page.evaluate(() => { document.querySelector('app-tag-input').tags = ['person:erik']; });
@@ -83,6 +93,12 @@ test.describe('app-sortable-list', () => {
         await list.getByRole('button', { name: 'Beta' }).press('Alt+ArrowUp');
         await expect.poll(() => page.evaluate(() => window.__events)).toEqual([['select', 'b'], ['reorder', 'b,a,c']]);
         await expect(list.getByRole('button', { name: 'Beta' })).toBeFocused();
+    });
+
+    test('an entry can carry a badge, such as a status, and keeps its name readable apart from it', async ({ page }) => {
+        await mount(page, '<app-sortable-list label="Items"></app-sortable-list>');
+        await page.evaluate(() => { document.querySelector('app-sortable-list').items = [{ id: 'a', label: 'Alpha', badge: 'Done', theme: 'success' }]; });
+        await expect(page.locator('app-sortable-list').getByRole('button', { name: 'Alpha Done' })).toBeVisible();
     });
 
     test('nosort turns off reordering', async ({ page }) => {

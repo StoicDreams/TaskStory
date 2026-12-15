@@ -265,6 +265,15 @@ if ($env:PUBLISH_MEET -eq '{name}') {
         $result.Output | Should -MatchExactly (Text 'Ready to commit.')
     }
 
+    It 'runs the screenshots and the tests at normal priority, whatever PW_NICE says' {
+        $test = "node -e `"require('fs').appendFileSync(process.env.PUBLISH_LOG, 'npm-test nice=' + (process.env.PW_NICE || 'none') + require('os').EOL)`""
+        $capture = @{ 'PowerShell/screenshots.ps1' = '"screenshots nice=$($env:PW_NICE ? $env:PW_NICE : ''none'')" | Add-Content -LiteralPath $env:PUBLISH_LOG' }
+        $result = Invoke-Publish -Environment @{ PW_NICE = 'idle' } -Files (Join-Env $capture, (Get-PackageJson @{ test = $test }))
+        $result.Code | Should -Be 0 -Because $result.Output
+        $result.Lines | Should -Contain 'screenshots nice=none'
+        $result.Lines | Should -Contain 'npm-test nice=none'
+    }
+
     It 'runs test:min instead when the project has it, as its CI does' {
         $result = Invoke-Publish -Files (Get-PackageJson @{ test = (Get-LogLine 'npm-test'); 'test:min' = (Get-LogLine 'npm-test-min') })
         $result.Code | Should -Be 0 -Because $result.Output

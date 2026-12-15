@@ -222,9 +222,14 @@ function Invoke-Tests {
     Invoke-Together $checks
 }
 
+# PW_NICE, a machine setting, keeps tests run on their own from slowing the computer. Publish leaves it out, for the
+# screenshots too: its checks run beside each other and other builds, and at idle priority the tests got no processor
+# time and failed at their time limits (2026-12-15).
+$niceSetting = $env:PW_NICE
 $startedIn = (Get-Location).ProviderPath
 Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 try {
+    $env:PW_NICE = $null
     # First, so the build and the tests below use the updated dependencies. It moves Cargo.lock to the newest
     # semver-compatible versions, which picks up security fixes such as the ones Dependabot reports.
     if (-not $SkipCargoUpdate -and (Test-Path 'Cargo.toml')) { Invoke-Check 'Update the Rust dependencies' { cargo update } }
@@ -261,5 +266,6 @@ try {
     Write-Host 'Ready to commit.' -ForegroundColor Green
 }
 finally {
+    $env:PW_NICE = $niceSetting
     Set-Location -LiteralPath $startedIn
 }

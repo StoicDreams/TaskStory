@@ -1,6 +1,6 @@
 <webui-data data-page-title="Task Story" data-page-subtitle="" data-page-description="Project management for software teams: define the problem, try several solutions, and publish a story of what shipped and what you dropped."></webui-data>
 
-<app-hero image="/img/screenshots/dashboard.png" alt="The Task Story dashboard, with a team's problems, solutions, and tasks side by side">
+<app-hero image="/img/screenshots/dashboard.png" alt="The Task Story dashboard, with a team's problems beside the one chosen, its solutions, and its next step">
 
 # Track the problem, not just the ticket.
 
@@ -8,10 +8,11 @@ Task Story is project management for software teams that ship in short, continuo
 
 <webui-flex gap="2" wrap>
 <webui-button theme="primary" start-icon="rocket" href="/dashboard">Try It Free</webui-button>
-<webui-button theme="secondary" start-icon="list-check" href="/help/workflow">How It Works</webui-button>
+<webui-button theme="secondary" start-icon="play" href="/demo">Try the Demo</webui-button>
+<webui-button theme="shade" start-icon="list-check" href="/help/workflow">How It Works</webui-button>
 </webui-flex>
 
-Free for one developer. Team plans add a shared space and a seat for each teammate.
+The demo needs no account, and nothing you do in it is saved or sent. Free for one developer. Team plans add a shared space and a seat for each teammate.
 
 </app-hero>
 
@@ -27,23 +28,23 @@ Keeping solutions out of this step leaves the team free to understand the proble
 
 </webui-sideimage>
 
-<webui-sideimage reverse src="/img/screenshots/solutions.png" alt="Three solutions tagged with the same problem">
+<webui-sideimage reverse src="/img/screenshots/solutions.png" alt="A problem's solution, with its status, its tasks, and the other solutions to the same problem">
 
 ### 2. Try more than one solution
 
-Add as many solutions as the problem deserves. Each one carries its own investigation, testing, and development notes, and is linked to the problem by a tag such as `problem:checkouttimeouts`.
+Add as many solutions as the problem deserves, right from the problem. Each one carries its own investigation, testing, and development notes. Compare them, choose the one to build, and add a task for each piece of work.
 
 Problems and solutions have an owner, so everyone knows who is driving each one.
 
 </webui-sideimage>
 
-<webui-sideimage src="/img/screenshots/publish.png" alt="Publishing a problem, with each solution marked as implemented or dropped">
+<webui-sideimage src="/img/screenshots/publish.png" alt="Publishing a problem, with a preview of the story">
 
 ### 3. Publish the story
 
-When the work is done, publish the problem. Mark which solutions you implemented and which you dropped, check the preview, and Task Story turns it all into a single story.
+When the work is done, publish the problem. Task Story turns the solutions that shipped and the ones you dropped into a single story, with a preview to check first.
 
-The problem and its solutions leave your active lists, so the board only shows work that is still open.
+The problem and its solutions leave your active lists, so they only show work that is still open.
 
 </webui-sideimage>
 
@@ -60,10 +61,10 @@ Months later, when someone asks why it works this way or whether you ever tried 
 ## Built for teams
 
 <webui-cards card-width="280">
-<webui-card name="A shared team space" avatar="users">Projects, features, problems, solutions, and stories belong to the team. The subscription owner adds a seat for each teammate.</webui-card>
-<webui-card name="Linked by tags" avatar="tags">Problems and solutions tag themselves from their names, and you add any tags you like. There is no hierarchy to maintain.</webui-card>
-<webui-card name="One dashboard" avatar="grid">Show the lists you need side by side, filter every list by tag at once, and spot bugs and blocked work at a glance.</webui-card>
-<webui-card name="Private tasks" avatar="circle_check">Your own to-do list sits next to the team's work, tagged to the problems it supports, and only you can see it.</webui-card>
+<webui-card name="A shared team space" avatar="users">Projects, problems, solutions, and stories belong to the team. The subscription owner adds a seat for each teammate.</webui-card>
+<webui-card name="Linked for you" avatar="link">Solutions are made from their problem and tasks from their solution, so everything is linked as you work. Add any tags you like on top.</webui-card>
+<webui-card name="One dashboard" avatar="grid">Choose a problem, solution, or task from the list and work on it beside the list. Each one says what its next step is.</webui-card>
+<webui-card name="Private tasks" avatar="circle_check">Your own to-do list sits next to the team's work, under the solutions you are building, and only you can see it.</webui-card>
 <webui-card name="Markdown everywhere" avatar="pen">Write in Markdown and switch between the editor, the rendered view, or both. Copy any item as Markdown or HTML.</webui-card>
 <webui-card name="Save your way" avatar="save">Each person chooses whether changes save automatically or only when they click Save.</webui-card>
 </webui-cards>
@@ -83,5 +84,6 @@ The free Single Developer plan has the same workflow: problems, solutions, stori
 
 <webui-flex gap="2" wrap>
 <webui-button theme="primary" start-icon="rocket" href="/dashboard">Try It Free</webui-button>
+<webui-button theme="secondary" start-icon="play" href="/demo">Try the Demo</webui-button>
 <webui-button theme="info" start-icon="tag" href="/pricing">See Plans</webui-button>
 </webui-flex>

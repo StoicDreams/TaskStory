@@ -1,12 +1,13 @@
-/* Wraps every signed-in page. Guests see a sign-in prompt, signed-in visitors without a local profile create one,
+/* Wraps every app page. Guests see a sign-in prompt, signed-in visitors without a local profile create one,
  * and everyone else sees a strip with their profile and team, then the page itself.
  * <app-workspace view="dashboard|manager|account|subscription" type="problem"></app-workspace>
+ * <app-workspace view="dashboard" demo></app-workspace> is open to everyone, with sample data kept in the page's memory.
  * Sign-in is real (MyFi). Profiles stand in for MyFi accounts during the POC.
  */
 "use strict"
 {
     // Each manager's help page, named as in the menu: /d/content/help/{name}-guide.md.
-    const guideNames = { project: 'Projects', feature: 'Features', problem: 'Problems', solution: 'Solutions', task: 'Tasks', story: 'Stories' };
+    const guideNames = { project: 'Projects', problem: 'Problems', solution: 'Solutions', task: 'Tasks', story: 'Stories' };
     webui.define('app-workspace', {
         preload: 'app:store button flex paper quote input-text page-help tabs content',
         attr: ['view', 'type'],
@@ -15,6 +16,8 @@
         },
         connected() {
             const t = this;
+            t._demo = t.hasAttribute('demo');
+            window.taskStory.useDemo(t._demo);
             t.addDataset('subscribe', 'session-user-role:render');
             t.listen();
             t.render();
@@ -34,7 +37,7 @@
         async render() {
             const t = this;
             const ts = window.taskStory;
-            if (!webui.isSignedIn) {
+            if (!t._demo && !webui.isSignedIn) {
                 t.show('guest', () => t.guest());
                 return;
             }
@@ -45,12 +48,13 @@
                 t.show(`error`, () => t.problem(ts.message(ex, 'Could not open the local database.')));
                 return;
             }
-            if (!webui.isSignedIn) return;
+            if (!t.isConnected || (!t._demo && !webui.isSignedIn)) return;
             if (!session.profile) {
                 t.show('setup', () => t.setup());
                 return;
             }
-            t.renderStrip(session);
+            if (t._demo) t.renderDemoStrip();
+            else t.renderStrip(session);
             t.show('ready', () => t.ready());
         },
         // Replaces the content only when the state changes, so pages keep their unsaved edits.
@@ -70,7 +74,9 @@
                 const info = document.querySelector('webui-myfi-info');
                 if (info) info.click();
             });
-            quote.appendChild(btn);
+            const row = webui.create('webui-flex', { wrap: '', gap: '2' });
+            row.append(btn, webui.create('webui-button', { theme: 'secondary', 'start-icon': 'play', text: 'Try the Demo', href: '/demo' }));
+            quote.append(webui.create('p', { text: 'Not ready to sign in? The demo has sample work to try, and needs no account.' }), row);
             return [quote];
         },
         problem(message) {
@@ -113,8 +119,7 @@
             } else if (view === 'subscription') {
                 els.push(webui.create('app-subscription'));
             } else if (view === 'manager') {
-                els.push(webui.create('app-tag-filter'));
-                els.push(webui.create('app-item-manager', { type: t.getAttribute('type') }));
+                els.push(webui.create('app-board', { type: t.getAttribute('type') }));
             }
             const help = t.helpBubble(view, t.getAttribute('type'));
             if (help) els.push(help);
@@ -143,6 +148,18 @@
             });
             help.appendChild(tabs);
             return help;
+        },
+        renderDemoStrip() {
+            const t = this;
+            const ts = window.taskStory;
+            if (t._strip) return;
+            t._strip = webui.create('webui-flex', { class: 'mb-2', gap: '2', align: 'center', wrap: '' });
+            const text = webui.create('span', { class: 'f-small', text: 'Demo: you are Alex, on a sample team. Change anything you like. Nothing is saved or sent, and reloading the page starts over.' });
+            text.style.flex = '1 1 320px';
+            text.style.textAlign = 'start';
+            const reset = webui.create('webui-button', { theme: 'shade', 'start-icon': 'undo', text: 'Reset Demo' });
+            reset.addEventListener('click', () => webui.dialog.confirm('Start the demo over? Your changes to it are lost.', () => { ts.resetDemo(); }));
+            t._strip.append(text, reset, webui.create('webui-button', { theme: 'primary', 'start-icon': 'rocket', text: 'Start Your Own', href: '/dashboard' }));
         },
         renderStrip(session) {
             const t = this;

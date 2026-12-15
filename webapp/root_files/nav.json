@@ -5,6 +5,11 @@
         "url": "/"
     },
     {
+        "name": "Demo",
+        "icon": "play",
+        "url": "/demo"
+    },
+    {
         "name": "Dashboard",
         "icon": "grid",
         "url": "/dashboard",
@@ -17,14 +22,8 @@
         "role": 1
     },
     {
-        "name": "Features",
-        "icon": "puzzle-piece",
-        "url": "/features",
-        "role": 1
-    },
-    {
         "name": "Problems",
-        "icon": "triangle_exclamation",
+        "icon": "bullseye",
         "url": "/problems",
         "role": 1
     },
@@ -36,7 +35,7 @@
     },
     {
         "name": "Tasks",
-        "icon": "circle_check",
+        "icon": "clipboard-check",
         "url": "/tasks",
         "role": 1
     },
@@ -71,13 +70,8 @@
                 "url": "/help/projects"
             },
             {
-                "name": "Features",
-                "icon": "puzzle-piece",
-                "url": "/help/features"
-            },
-            {
                 "name": "Problems",
-                "icon": "triangle_exclamation",
+                "icon": "bullseye",
                 "url": "/help/problems"
             },
             {
@@ -87,7 +81,7 @@
             },
             {
                 "name": "Tasks",
-                "icon": "circle_check",
+                "icon": "clipboard-check",
                 "url": "/help/tasks"
             },
             {

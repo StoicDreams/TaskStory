@@ -12,13 +12,15 @@ const workers = /^\d+$/.test(workersSetting || '') ? Number(workersSetting) : wo
 export default defineConfig({
     ...base,
     workers,
-    // Only the live CDN download: the test lock is for test runs.
-    globalSetup: './tests/support/live-cdn.setup.mjs',
     testDir: './screenshots',
     testMatch: '**/*.shots.mjs',
     fullyParallel: false,
     retries: 0,
+    // Longer than the tests' limits: each page opens, waits for every download and fade, and is drawn, ten at a time.
+    // Beside several large builds, that took over 3 minutes with nothing wrong (2026-12-15). A page that can never
+    // finish still fails, just later.
+    timeout: 900000,
+    expect: { timeout: 300000 },
     reporter: [['list']],
-    outputDir: './test-results/screenshots',
     projects: base.projects.filter(project => project.name === 'live-cdn'),
 });

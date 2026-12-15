@@ -73,7 +73,7 @@
             nameRow.appendChild(email);
             nameRow.appendChild(rename);
             mineCol.appendChild(nameRow);
-            mineCol.appendChild(webui.create('p', { class: 'f-small', text: 'Changing your name changes the owner tag on items you save from now on. Items you already own keep the old tag.' }));
+            mineCol.appendChild(webui.create('p', { class: 'f-small', text: 'Changing your name also changes the owner tag on the items you own.' }));
             const saveRow = webui.create('webui-flex', { gap: '2', align: 'center', wrap: '' });
             saveRow.appendChild(webui.create('span', { text: 'Saving:' }));
             const saveMode = webui.create('webui-switch', { label: 'Saving', options: 'Save explicitly|Save automatically', value: me.saveMode === 'auto' ? 'Save automatically' : 'Save explicitly', theme: 'secondary' });
@@ -86,7 +86,7 @@
             frag.appendChild(mine);
 
             // Current team
-            const [current, currentCol] = t.section('Current Team', 'Projects, features, problems, solutions, and stories belong to the current team. Tasks always stay private to you.');
+            const [current, currentCol] = t.section('Current Team', 'Projects, problems, solutions, and stories belong to the current team. Tasks always stay private to you.');
             const select = document.createElement('select');
             select.setAttribute('aria-label', 'Current team');
             // Full-size, in the page's font and colors, rather than a small browser default.

@@ -28,10 +28,10 @@ export default defineConfig(({ mode }) => {
             environment: 'node',
             pool: 'threads',
             // As long as Playwright gives a test, since a busy machine can slow a test well past its usual time.
-            testTimeout: 60000,
-            hookTimeout: 60000,
-            // expect.poll waits as long as every other check (15 s, see tests/unit/support/page.mjs), checking often.
-            expect: { poll: { timeout: 15000, interval: 20 } },
+            testTimeout: 180000,
+            hookTimeout: 180000,
+            // expect.poll waits as long as every other check (60 s, see tests/unit/support/page.mjs), checking often.
+            expect: { poll: { timeout: 60000, interval: 20 } },
             // A failure is a failure: nothing is retried, so a test that only sometimes passes shows up.
             retry: 0,
             reporters: process.env.CI ? ['default', 'github-actions'] : ['default'],

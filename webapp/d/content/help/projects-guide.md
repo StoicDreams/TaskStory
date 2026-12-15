@@ -1,6 +1,6 @@
-## Project manager
+## Projects
 
-The [project manager](/projects) documents the projects your team manages in Task Story. Each project gets its own tag, such as `project:taskstory`, which you add to features, problems, and solutions to group them under it.
+A [project](/projects) groups the problems of one product. Projects are optional. Click **Add Problem** on a project, or choose the project on a problem. The problem's solutions and tasks follow it.
 
 Use the **Summary** tab for an overview, and the other tabs for detail:
 

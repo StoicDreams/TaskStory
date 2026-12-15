@@ -1,11 +1,15 @@
 ## Stories
 
-[Stories](/stories) are the record of solved problems. When a problem is finished, its owner publishes it. Task Story then:
+[Stories](/stories) are the record of solved problems. A problem can be published once each of its solutions, and all their tasks, are Done or Cancelled. Until then, its **Next step** box lists what is left.
 
-1. Shows the problem and every solution tagged with it.
-2. Lets you mark each solution as implemented or dropped, with a preview of the story.
-3. Saves the story, with the tags of the problem and all its solutions, and deletes the problem and those solutions.
+When its owner clicks **Publish Story**, Task Story:
 
-A story shows the problem, the integrated solutions, and the dropped solutions. Stories cannot be edited after publishing, but they can be deleted.
+1. Shows a preview of the story, with the solutions that shipped (Done) and the ones that were dropped (Cancelled).
+2. Saves the story with the tags of the problem and its solutions.
+3. Deletes the problem, its solutions, and their tasks.
+
+Stories cannot be edited after publishing, but they can be deleted. Tasks are private, so a story never includes them.
+
+Use **Find a story** to search by any words in a story.
 
 Stories are kept for as long as your plan allows, then deleted automatically. See <webui-link href="/pricing">plans and pricing</webui-link>.

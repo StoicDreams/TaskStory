@@ -1,7 +1,7 @@
-/* Story publisher dialog content, rebuilt from the legacy StoryPublisher.
- * Shows a problem and every solution tagged with it, lets the user mark each solution Implemented or Dropped,
- * previews the story, and publish() saves it, which deletes the problem and those solutions.
- * It is shown inside webui-dialogs' shadow DOM, where page CSS does not reach, so it carries its own styles.
+/* Story publisher dialog content. Shows what publishing a problem writes: the problem, the solutions that shipped (Done),
+ * and the ones that were dropped (Cancelled). publish() saves the story, keeps it as .published, and removes the problem,
+ * its solutions, and their tasks. It is shown inside webui-dialogs' shadow DOM, where page CSS does not reach, so it
+ * carries its own styles.
  */
 "use strict"
 {
@@ -11,22 +11,18 @@
         constructor() {
             const t = this;
             t._root = t.template.querySelector('.root');
-            t._implemented = new Set();
-            t._solutions = [];
-            t._problem = '';
         },
         connected() {
+            this._api = window.taskStory.api;
             this.load();
         },
         async load() {
             const t = this;
             const ts = window.taskStory;
-            t.status('Loading solutions...');
+            t.status('Loading the story...');
             try {
-                const preview = await ts.api.request('POST', 'stories/preview', { problemId: t.getAttribute('problem-id'), implemented: [] });
-                t._solutions = preview.solutions;
-                t._implemented = new Set(preview.solutions.map(s => s.id));
-                t._story = preview.story;
+                const { story } = await t._api.request('POST', 'stories/preview', { problemId: t.getAttribute('problem-id') });
+                t._story = story;
                 t.render();
             } catch (ex) {
                 t.status(ts.message(ex, 'Could not load this problem.'), true);
@@ -54,50 +50,13 @@
         render() {
             const t = this;
             const ts = window.taskStory;
-            const frag = document.createDocumentFragment();
-            frag.appendChild(t.section('Problem', ts.renderMarkdown(t._story.problem)));
-            const solutions = document.createElement('section');
-            const h = document.createElement('h3');
-            h.innerText = 'Solutions';
-            solutions.appendChild(h);
-            if (!t._solutions.length) {
-                const p = document.createElement('p');
-                p.innerText = 'No solutions are tagged with this problem.';
-                solutions.appendChild(p);
-            }
-            t._solutions.forEach(s => {
-                const row = document.createElement('div');
-                row.className = 'solution';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const on = t._implemented.has(s.id);
-                btn.className = on ? 'on' : 'off';
-                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-                btn.innerText = on ? 'Implemented' : 'Dropped';
-                btn.setAttribute('aria-label', `${s.name}: ${on ? 'Implemented' : 'Dropped'}. Toggle`);
-                btn.addEventListener('click', () => {
-                    if (t._implemented.has(s.id)) t._implemented.delete(s.id);
-                    else t._implemented.add(s.id);
-                    t.render();
-                });
-                const body = document.createElement('div');
-                body.className = 'md';
-                body.innerHTML = ts.renderMarkdown(ts.toMarkdown('solution', s, true));
-                row.appendChild(btn);
-                row.appendChild(body);
-                solutions.appendChild(row);
-            });
-            frag.appendChild(solutions);
-            const preview = Object.assign({}, t._story, {
-                integratedSolutions: t._solutions.filter(s => t._implemented.has(s.id)).map(s => ts.toMarkdown('solution', s, true)).join('\n\n'),
-                droppedSolutions: t._solutions.filter(s => !t._implemented.has(s.id)).map(s => ts.toMarkdown('solution', s, true)).join('\n\n'),
-            });
-            frag.appendChild(t.section('Preview', ts.renderMarkdown(ts.toMarkdown('story', preview))));
             const warn = document.createElement('p');
             warn.className = 'warning';
-            warn.innerText = 'Make sure all content in the preview is correct and all solution work is either completed or dropped. Clicking Publish will create the story and delete this problem and all its solutions. This cannot be undone.';
-            frag.appendChild(warn);
-            t._root.replaceChildren(frag);
+            warn.innerText = 'Publishing replaces this problem, its solutions, and all their tasks with the story below. Stories cannot be edited, and this cannot be undone. Tasks are private, so they are not part of the story.';
+            t._root.replaceChildren(warn,
+                t.section('Problem', ts.renderMarkdown(t._story.problem)),
+                t.section('Shipped Solutions', ts.renderMarkdown(t._story.integratedSolutions)),
+                t.section('Dropped Solutions', ts.renderMarkdown(t._story.droppedSolutions)));
         },
         // Called by the dialog's Publish button. Returning false keeps the dialog open.
         async publish() {
@@ -106,9 +65,10 @@
             if (!t._story || t._publishing) return false;
             t._publishing = true;
             try {
-                const result = await ts.api.request('POST', 'stories/publish', { problemId: t.getAttribute('problem-id'), implemented: Array.from(t._implemented) });
+                const result = await t._api.request('POST', 'stories/publish', { problemId: t.getAttribute('problem-id') });
                 webui.alert(webui.escapeHtml(`Published the story ${result.story.name}.`), 'success');
-                ts.emit('items', { types: ['problem', 'solution', 'story'] });
+                t.published = result.story;
+                ts.emit('items', {});
                 return true;
             } catch (ex) {
                 const p = document.createElement('p');
@@ -143,26 +103,6 @@ padding:0.25em 0.5em;
 background-color:var(--color-secondary);
 color:var(--color-secondary-offset);
 border-radius:var(--corners, 4px);
-}
-.solution {
-display:grid;
-grid-template-columns:auto 1fr;
-gap:var(--padding, 0.5rem);
-align-items:start;
-margin-bottom:var(--padding, 0.5rem);
-}
-button {
-font:inherit;
-padding:0.4em 0.8em;
-border:none;
-border-radius:var(--corners, 4px);
-cursor:pointer;
-}
-button.on { background-color:var(--color-success); color:var(--color-success-offset); }
-button.off { background-color:var(--color-danger); color:var(--color-danger-offset); }
-button:focus-visible {
-outline:var(--focus-outline, 2px solid currentColor);
-outline-offset:var(--focus-offset, 2px);
 }
 .md table { border-collapse:collapse; }
 .md th, .md td { border:1px solid color-mix(in srgb, currentColor 30%, transparent); padding:0.2em 0.5em; }

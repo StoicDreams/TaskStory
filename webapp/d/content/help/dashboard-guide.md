@@ -1,31 +1,36 @@
 ## Dashboard overview
 
-Your [dashboard](/dashboard) is where you land when you sign in, and it is your hub for getting your documentation done quickly.
+Your [dashboard](/dashboard) has a tab each for your work, your projects, and your published stories. Each shows a list on the left and the item you choose from it on the right. Drag the bar between them to resize them.
 
-## Tag filters
+To look around without an account, [try the demo](/demo). It has sample work, and nothing you do there is saved or sent.
 
-The **Filter** bar at the top of the dashboard holds the tag filter. Its tags apply to every manager on the page, so each one shows only items that have all the filter's tags.
+## How work moves
 
-- Type a tag in the filter box and press Enter to add it to the filter. Remove a tag with its × button.
-- Adding a tag with a prefix, such as `problem:homecontent`, replaces any filter tag with the same prefix, so you look at one problem or project at a time.
-- The **Bug** and **Blocked** buttons add or remove the `bug` and `blocked` tags.
-- The tag buttons in the bar turn a tag on or off. **More filters** opens the quick filters (Team, Project, Problem, Solution, Feature, and People), which choose the tags that get a button. Team and Project list all their tags when empty.
-- Each manager has a **Filter by** button for the selected item, so you can jump from a problem to its solutions.
+1. **Define the problem** with **New Problem**. A problem can be something people struggle with, or a feature or goal the project should reach.
+2. **Propose solutions** from the problem. Each starts as a Concept. Choosing one plans it and cancels the other proposals.
+3. **Add tasks** from the solution, one for each piece of work you are doing.
+4. **Publish the story** once every solution and task is finished.
 
-## Manager toggles
+Every item has a **Next step** box that says what comes next, with the button that does it. Items made this way are linked for you, and stay linked when you rename them.
 
-The manager toggles choose which managers appear on your dashboard: Tasks, Solutions, Problems, Features, and Projects. Each manager also has its own page in the menu.
+## Choosing what the list shows
 
-## Managers
+- **Show** switches between Problems, Solutions, and Tasks.
+- **Project** shows one project's items. New problems are added to it.
+- **Status** shows only the statuses you turn on. Problems have none, because their solutions do.
+- **Tags** shows only items with those tags. **Quick Tags** changes which tags are offered, for everyone in the space.
+- **Tagged** narrows the list by any other tag. Type it and press Enter.
+- **Show only its items**, on a problem, solution, or project, narrows every list to what belongs to it.
 
-Each manager lists its items on the left and edits the selected item on the right.
+Drag an item to change its priority, or focus it and press Alt+Arrow Up or Alt+Arrow Down.
 
-- **Add** starts a new item. It starts with the tags in the current filter, so a solution added while filtering on a problem is linked to that problem.
-- **Name** also sets the item's own tag, such as `solution:addcontent` for "Add Content".
-- **Tag prefix** sets the prefix added to tags you type, such as `problem:`.
+## Editing an item
+
+- The **Overview** tab shows everything written. Each other tab asks a question to answer.
 - **Editor**, **Both**, and **Rendered** switch between writing Markdown, writing with a preview, and reading.
+- Changing a **Status** saves it at once. Text, tags, and the project save with **Save**, or shortly after you stop typing if you choose automatic saving on your [profile page](/account).
+- Task Story writes the `project:`, `problem:`, `solution:`, and `person:` tags itself. You add any others, such as `bug`.
 - **Copy Markdown** and **Copy HTML** copy the whole item.
-- With explicit saving, the title shows **(Changes Pending Save)** until you click **Save**, and **Undo** discards your changes. With automatic saving, changes save shortly after you stop typing. Choose on your [profile page](/account).
 
 ## Help
 

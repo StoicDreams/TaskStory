@@ -68,7 +68,6 @@
             [
                 ['Users / Seats', limit(plan.teamSize)],
                 ['Projects', limit(plan.projects)],
-                ['Features', limit(plan.features)],
                 ['Problems per user', limit(plan.problems)],
                 ['Solutions per problem', limit(plan.solutionsPerProblem)],
                 ['Tasks per user', limit(plan.tasksPerUser)],

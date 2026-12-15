@@ -26,9 +26,9 @@ test.describe('marketing pages', () => {
             await expect(page.locator(`webui-app [id="${href.slice(1)}"]`), `${href} needs a heading with that id`).toHaveCount(1);
         }
         await page.evaluate(() => { window.__sameDocument = true; });
-        await page.getByRole('link', { name: 'Organize with tags, not hierarchies' }).click();
-        await expect(page).toHaveURL(/\/continuous-agile-software-engineering#tags$/);
-        await expect(page.locator('#tags')).toBeInViewport();
+        await page.getByRole('link', { name: 'Let the work link itself' }).click();
+        await expect(page).toHaveURL(/\/continuous-agile-software-engineering#links$/);
+        await expect(page.locator('#links')).toBeInViewport();
         await expect.poll(() => page.evaluate(() => window.__sameDocument)).toBe(true);
     });
 

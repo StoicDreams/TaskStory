@@ -11,9 +11,9 @@ Task Story organizes that work by starting with the problems that need solving. 
 
 Ownership drives iterative development with short release cycles.
 
-Each part of the workflow (project, feature, problem, solution, and task) has exactly one owner at a time, and ownership can move between people as the work progresses. One owner doesn't mean only one person works on it. The owner takes the lead and makes the final decisions, weighing the team's discussion, facts, and opinions.
+Each part of the workflow (project, problem, solution, and task) has exactly one owner at a time, and ownership can move between people as the work progresses. One owner doesn't mean only one person works on it. The owner takes the lead and makes the final decisions, weighing the team's discussion, facts, and opinions.
 
-In Task Story the owner is the item's `person:` tag. Whoever saves a new item becomes its owner. To take over a problem or solution, remove the current owner's tag and save.
+In Task Story, whoever adds an item becomes its owner. To take over a problem or solution, open it and click **Take Ownership**.
 
 <webui-quote theme="success">
 
@@ -27,15 +27,9 @@ When a developer is going to work on a problem, they take ownership of it. They 
 
 Document the project's high-level details: who will benefit, what it is, where and when it is used, why people need it, and how they will discover and use it.
 
-## Define features throughout a project's life
-
-You may want to define a few key features when you start a project, depending on the project and how much thought has gone into it. Keep early feature descriptions short and general.
-
-Add and update features throughout development: add a feature when a solution implements it for the first time, and update it when later solutions change it.
-
 ## Declare and define the problem
 
-Problems can come from anywhere: managers, admins, customer feedback, logs, analytics, developers, and more.
+All work starts with a problem. It can be something people struggle with, or a feature or goal the project should reach. Problems can come from anywhere: managers, admins, customer feedback, logs, analytics, developers, and more.
 
 Focus on understanding and defining the specific problem. When you can, describe it from the user's point of view, and never prescribe a solution.
 
@@ -51,22 +45,29 @@ Treat priority as a guide, not a restraint on developers. There may be technical
 
 ## A developer takes ownership of the problem
 
-When a developer is ready to work on a problem, they take ownership of it.
+When a developer is ready to work on a problem, they click **Take Ownership** on it.
 
 ## The developer engineers solutions
 
-The developer researches and documents possible solutions to the problem. Where it makes sense, each solution is prototyped and measured, with documentation showing the results.
+The developer opens the problem and proposes possible solutions, which start as concepts, then researches and documents them. Where it makes sense, each solution is prototyped and measured, with documentation showing the results.
 
-Based on what they measured, the developer decides on a final solution and implements it.
+Based on what they measured, the developer opens the best solution and clicks **Choose This Solution**. The other proposals are cancelled, and kept for the story.
+
+## Track the work in tasks
+
+Whoever works on the chosen solution adds a task to it for each piece of work they are doing. Tasks are private to the person who adds them.
+
+As the work goes, set the solution's status, until it is done.
 
 ## Resolve problems by publishing their story
 
-When every applicable solution to a problem has been implemented, close the problem by publishing it as a story.
+When every solution and task of a problem is done or cancelled, close the problem by publishing it as a story.
 
-A story brings together the problem, the solutions that were implemented to resolve it, and the solutions that were considered but dropped. Publishing deletes the problem and its solutions, and the story keeps the record.
+A story brings together the problem, the solutions that were implemented to resolve it, and the solutions that were considered but dropped. Publishing deletes the problem, its solutions, and their tasks, and the story keeps the record.
 
 ## Learn more
 
+- [Try the demo](/demo), with sample work and no account
 - [Dashboard](/help/dashboard)
-- [Projects](/help/projects), [Features](/help/features), [Problems](/help/problems), [Solutions](/help/solutions), [Tasks](/help/tasks), and [Stories](/help/stories)
+- [Projects](/help/projects), [Problems](/help/problems), [Solutions](/help/solutions), [Tasks](/help/tasks), and [Stories](/help/stories)
 - [Writing in Markdown](/help/markdown)

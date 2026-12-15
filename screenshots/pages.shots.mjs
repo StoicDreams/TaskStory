@@ -83,7 +83,6 @@ test.describe.configure({ mode: 'parallel' });
 
 for (const route of routes) {
     test(`screenshot of ${route}`, async ({ page }) => {
-        test.setTimeout(60000);
         // A fixed date and size, so the images only change when the UI does.
         await page.clock.setFixedTime(new Date('2026-11-02T15:00:00Z'));
         await page.setViewportSize({ width: 1280, height: 800 });

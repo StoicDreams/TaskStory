@@ -29,6 +29,7 @@ test.describe('app-workspace', () => {
         const workspace = page.locator('app-workspace');
         await expect(workspace).toContainText('Sign in with your Stoic Dreams account');
         await expect(workspace.getByRole('button', { name: 'Sign In' })).toBeVisible();
+        await expect(workspace.getByRole('link', { name: 'Try the Demo' })).toHaveAttribute('href', '/demo');
         await expect(page.locator('app-dashboard')).toHaveCount(0);
     });
 
@@ -46,20 +47,20 @@ test.describe('app-workspace', () => {
         await help.getByRole('button', { name: 'Help' }).click();
         const tabs = help.locator('webui-tabs > [slot="tabs"]');
         await expect(tabs).toHaveText(['Dashboard', 'Markdown']);
-        await expect(help.locator('webui-tabs')).toContainText('Manager toggles');
+        await expect(help.locator('webui-tabs')).toContainText('How work moves');
         await tabs.filter({ hasText: 'Markdown' }).click();
         await expect(help.locator('webui-markdown-guide tr[data-key="bold"]')).toBeVisible();
         // The guides don't change the page title.
         await expect(page).toHaveTitle(/Dashboard/);
     });
 
-    test('a manager page has its own guide and the Markdown guide, and stories have only their guide', async ({ page }) => {
+    test('a list page has its own guide and the Markdown guide, and stories have only their guide', async ({ page }) => {
         await openSignedIn(page, '/problems');
         const help = page.locator('app-workspace webui-page-help');
         await expect(help.locator('webui-tabs > [slot="tabs"]')).toHaveText(['Problems', 'Markdown']);
         await expect(page.locator('app-workspace')).not.toContainText('Every text field supports Markdown');
         await openPage(page, '/stories');
-        await expect(page.locator('app-item-manager')).toHaveAttribute('type', 'story');
+        await expect(page.locator('app-board')).toHaveAttribute('type', 'story');
         const stories = page.locator('app-workspace webui-page-help');
         await expect(stories.locator('webui-tabs')).toHaveCount(0);
         await stories.getByRole('button', { name: 'Help' }).click();
@@ -67,232 +68,336 @@ test.describe('app-workspace', () => {
     });
 });
 
-test.describe('app-item-manager', () => {
-    test('creates a problem with its own tag and owner, and marks unsaved changes', async ({ page }) => {
+// Picks an option of a webui-select by its name.
+async function pick(select, option) {
+    await select.getByRole('button').click();
+    await select.getByRole('option').filter({ hasText: option }).click();
+}
+
+// A problem with two proposals, and the board showing it.
+async function addWork(page) {
+    const problem = await api(page, 'POST', 'items/problem', { name: 'Slow Search', tags: ['bug'], summary: 'Search takes ten seconds.' });
+    const first = await api(page, 'POST', 'items/solution', { name: 'Add Index', problemId: problem.id, summary: 'Index the orders.' });
+    const second = await api(page, 'POST', 'items/solution', { name: 'Cache Results', problemId: problem.id });
+    await page.evaluate(() => window.taskStory.emit('items', {}));
+    return { problem, first, second };
+}
+
+const query = (page, type) => api(page, 'POST', 'items/query', { type, tags: [] });
+
+test.describe('app-board', () => {
+    test('work starts with a problem: the dashboard never offers a new solution or task', async ({ page }) => {
+        await openSignedIn(page, '/dashboard');
+        const board = page.locator('app-dashboard app-board');
+        const show = board.locator('webui-switch').first();
+        await expect(board.getByRole('button', { name: 'New Problem' })).toBeVisible();
+        await expect(board.locator('app-sortable-list')).toContainText('Everything starts with one');
+        await show.getByRole('radio', { name: 'Solutions' }).click();
+        await expect(board.locator('app-sortable-list')).toContainText('Open a problem, then propose a solution there.');
+        await show.getByRole('radio', { name: 'Tasks' }).click();
+        await expect(board.locator('app-sortable-list')).toContainText('Open a solution, then add a task there.');
+        await expect(board.getByRole('button', { name: /New (Solution|Task)/ })).toHaveCount(0);
+        await openPage(page, '/solutions');
+        await expect(page.locator('app-board app-sortable-list')).toContainText('Open a problem, then propose a solution there.');
+        await expect(page.locator('app-board').getByRole('button', { name: /^New / })).toHaveCount(0);
+    });
+
+    test('the dashboard has a tab each for work, projects, and stories, and keeps the one chosen', async ({ page }) => {
+        await openSignedIn(page, '/dashboard');
+        const tabs = page.locator('app-dashboard > webui-switch');
+        await tabs.getByRole('radio', { name: 'Projects' }).click();
+        await expect(page.locator('app-board[type="project"]').getByRole('button', { name: 'New Project' })).toBeVisible();
+        await tabs.getByRole('radio', { name: 'Stories' }).click();
+        await expect(page.locator('app-board[type="story"]')).toContainText('Publish a problem once its solutions are finished.');
+        await openPage(page, '/dashboard');
+        await expect(page.locator('app-board[type="story"]')).toBeVisible();
+        await expect(page.locator('app-dashboard app-board')).toHaveCount(1);
+    });
+
+    test('statuses, quick tags, and the project each narrow the list', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        const { first } = await addWork(page);
+        const project = await api(page, 'POST', 'items/project', { name: 'Shop' });
+        const other = await api(page, 'POST', 'items/problem', { name: 'Late Emails', projectId: project.id });
+        await api(page, 'POST', 'items/solution', { name: 'Send Sooner', problemId: other.id, tags: ['blocked'] });
+        await api(page, 'POST', `items/solution/${first.id}/status`, { status: 'in-progress' });
+        await page.evaluate(() => window.taskStory.emit('items', {}));
+        const board = page.locator('app-board');
+        const names = board.locator('app-sortable-list .name');
+        await expect(names).toHaveText(['Add Index', 'Cache Results', 'Send Sooner']);
+        const status = board.getByRole('group', { name: 'Show only these statuses' });
+        await status.getByRole('button', { name: 'Show In Progress' }).click();
+        await expect(names).toHaveText(['Add Index']);
+        await status.getByRole('button', { name: 'Show Concept' }).click();
+        await expect(names).toHaveText(['Add Index', 'Cache Results', 'Send Sooner']);
+        await board.getByRole('button', { name: 'Show blocked' }).click();
+        await expect(names).toHaveText(['Send Sooner']);
+        await board.getByRole('button', { name: 'Show blocked' }).click();
+        await expect(names).toHaveCount(3);
+        await pick(board.locator('webui-select').first(), 'Shop');
+        await expect(names).toHaveText(['Send Sooner']);
+        await pick(board.locator('webui-select').first(), 'All projects');
+        await expect(names).toHaveCount(3);
+        const tagged = board.locator('app-tag-input').first().getByPlaceholder('Any other tag');
+        await tagged.fill('nothing-has-this');
+        await tagged.press('Enter');
+        await expect(board.locator('app-sortable-list')).toContainText('No solutions match what is chosen above.');
+    });
+
+    test('quick tags can be changed, and are then offered above the list', async ({ page }) => {
         await openSignedIn(page, '/problems');
-        const manager = page.locator('app-item-manager');
-        const title = manager.locator('webui-paper[role="status"]');
-        await expect(title).toContainText('Problem: New Problem');
-        await expect(title).toContainText('Owner: erik');
-        // Unsaved work is marked, and the title is plain once it is saved.
-        await expect(title).toHaveAttribute('theme', 'warning');
-        await manager.getByLabel('Name').fill('Home Content');
-        await expect(manager.locator('app-tag-input')).toContainText('problem:homecontent');
-        await manager.getByRole('button', { name: 'Save Problem' }).click();
-        await expect(title).toContainText('Problem: Home Content');
-        await expect(title).not.toHaveAttribute('theme');
-        // The header button filters every manager by the selected problem, and says so.
-        const filterBtn = manager.getByRole('button', { name: 'Filter by problem:homecontent' });
-        await filterBtn.click();
-        await expect(manager.getByRole('button', { name: 'Stop filtering by problem:homecontent' })).toHaveAttribute('aria-pressed', 'true');
-        await expect.poll(() => page.evaluate(() => window.taskStory.filter.get())).toEqual(['problem:homecontent']);
-        await manager.getByRole('button', { name: 'Stop filtering by problem:homecontent' }).click();
-        await expect(manager.locator('app-sortable-list').getByRole('button', { name: 'Home Content' })).toBeVisible();
-        await expect(manager.locator('app-tag-input')).toContainText('person:erik');
-        await manager.locator('webui-input-message').first().locator('textarea').fill('The **home page** needs content.');
-        await expect(manager).toContainText('(Changes Pending Save)');
-        await manager.getByRole('button', { name: 'Undo' }).click();
-        await expect(manager).not.toContainText('(Changes Pending Save)');
-        const saved = await api(page, 'POST', 'items/query', { type: 'problem', tags: [] });
-        expect(saved.map(i => i.tags)).toEqual([['problem:homecontent', 'person:erik']]);
+        const board = page.locator('app-board');
+        await board.getByRole('button', { name: 'Quick Tags' }).click();
+        const dialog = page.locator('webui-dialogs');
+        await dialog.getByLabel('New quick tag').fill('design');
+        await dialog.getByLabel('New quick tag').press('Enter');
+        await dialog.getByRole('button', { name: 'Save Quick Tags' }).click();
+        await expect(board.getByRole('button', { name: 'Show design' })).toBeVisible();
     });
 
-    test('shows the save error when a task has no tag', async ({ page }) => {
-        await openSignedIn(page, '/tasks');
-        const manager = page.locator('app-item-manager');
-        await manager.getByLabel('Name').fill('Write tests');
-        await manager.getByRole('button', { name: 'Save Task' }).click();
-        await expect(manager.locator('webui-alert')).toContainText('Tasks need at least one tag');
+    test('a new problem starts in the project and with the tags the list is showing', async ({ page }) => {
+        await openSignedIn(page, '/problems');
+        await api(page, 'POST', 'items/project', { name: 'Shop' });
+        await page.evaluate(() => { window.taskStory.filter.set(['project:shop', 'bug']); window.taskStory.emit('items', {}); });
+        const board = page.locator('app-board');
+        await expect(board.getByRole('button', { name: 'Show bug' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(board.locator('webui-select').first()).toContainText('Shop');
+        await board.getByRole('button', { name: 'New Problem' }).click();
+        await board.getByLabel('Problem name').fill('Broken Cart');
+        await board.getByRole('button', { name: 'Add Problem' }).click();
+        await expect(board.locator('app-sortable-list').first().getByRole('button', { name: /Broken Cart/ })).toBeVisible();
+        expect((await query(page, 'problem'))[0].tags).toEqual(['problem:brokencart', 'project:shop', 'bug', 'person:erik']);
     });
 
-    test('keeps a name typed before the first load finishes', async ({ page }) => {
-        await openSignedIn(page, '/tasks');
-        // Replace the manager with one whose first query waits until released, as on a slow connection.
-        await page.evaluate(() => {
-            const ts = window.taskStory;
-            const request = ts.api.request;
-            window.__releaseQuery = null;
-            const held = new Promise(resolve => { window.__releaseQuery = resolve; });
-            ts.api.request = async (method, path, body) => {
-                if (path === 'items/query') await held;
-                return request(method, path, body);
-            };
-            const old = document.querySelector('app-item-manager');
-            old.replaceWith(webui.create('app-item-manager', { type: 'task' }));
-        });
-        const manager = page.locator('app-item-manager');
-        await manager.getByLabel('Name').fill('Write tests');
-        await page.evaluate(() => window.__releaseQuery());
-        await expect(manager).toContainText('Task: Write tests');
-        await expect(manager).toContainText('Private to you');
-        await manager.getByRole('button', { name: 'Save Task' }).click();
-        await expect(manager.locator('webui-alert')).toContainText('Tasks need at least one tag');
+    test('stories can be searched, and cannot be edited', async ({ page }) => {
+        await openSignedIn(page, '/stories');
+        for (const [name, summary] of [['Slow Login', 'Login takes ten seconds.'], ['Late Emails', 'They arrive an hour late.']]) {
+            const problem = await api(page, 'POST', 'items/problem', { name, summary });
+            const solution = await api(page, 'POST', 'items/solution', { name: `${name} fix`, problemId: problem.id, summary: 'Keep tokens for an hour.' });
+            await api(page, 'POST', `items/solution/${solution.id}/status`, { status: 'done' });
+            await api(page, 'POST', 'stories/publish', { problemId: problem.id });
+        }
+        await page.evaluate(() => window.taskStory.emit('items', {}));
+        const board = page.locator('app-board');
+        const list = board.locator('app-sortable-list').first();
+        await expect(list.getByRole('button')).toHaveCount(2);
+        await board.getByLabel('Find a story').fill('ten seconds');
+        await expect(list.getByRole('button')).toHaveCount(1);
+        await expect(list.getByRole('button', { name: /Slow Login/ })).toContainText('erik');
+        await list.getByRole('button', { name: /Slow Login/ }).click();
+        const item = board.locator('app-item');
+        await expect(item).toContainText('Login takes ten seconds.');
+        await expect(item).toContainText('Keep tokens for an hour.');
+        await expect(item.getByRole('button', { name: /Save/ })).toHaveCount(0);
+        // Fields nobody filled in have no heading.
+        for (const empty of ['Who', 'Where', 'Investigation', 'Development Notes']) {
+            await expect(item.getByRole('heading', { name: empty, exact: true })).toHaveCount(0);
+        }
+    });
+});
+
+test.describe('app-item', () => {
+    test('goes from a new problem to a published story, with each step offered by the one before', async ({ page }) => {
+        await openSignedIn(page, '/dashboard');
+        const board = page.locator('app-dashboard app-board').first();
+        const item = board.locator('app-item');
+        const next = item.getByRole('region', { name: 'Next step' });
+        await board.getByRole('button', { name: 'New Problem' }).click();
+        await item.getByLabel('Problem name').fill('Slow Search');
+        await item.getByRole('button', { name: 'Add Problem' }).click();
+        await next.getByRole('button', { name: 'Propose a Solution' }).click();
+        await item.getByLabel('Solution name').fill('Add Index');
+        // A new solution shows the problem it is for.
+        await expect(item.getByRole('button', { name: 'Open the problem Slow Search' })).toBeVisible();
+        await item.getByRole('button', { name: 'Add Solution' }).click();
+        await next.getByRole('button', { name: 'Choose This Solution' }).click();
+        await expect(next).toContainText('Add a task for each piece of work');
+        await next.getByRole('button', { name: 'Add Task' }).click();
+        await item.getByLabel('Task name').fill('Measure first');
+        await item.getByRole('button', { name: 'Add Task' }).click();
+        await next.getByRole('button', { name: 'Start Task' }).click();
+        await next.getByRole('button', { name: 'Mark Done' }).click();
+        await expect(next).toContainText('Finished.');
+        await item.getByRole('button', { name: 'Open the solution Add Index' }).click();
+        await next.getByRole('button', { name: 'Mark Done' }).click();
+        await expect(next).toContainText('Open the problem to publish its story.');
+        await item.getByRole('button', { name: 'Open the problem Slow Search' }).click();
+        await next.getByRole('button', { name: 'Publish Story' }).click();
+        const dialog = page.locator('webui-dialogs');
+        await expect(dialog.locator('app-story-publisher')).toContainText('Add Index');
+        await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+        // The story opens in place of the problem it replaced.
+        await expect(item.getByRole('heading', { name: 'Slow Search', exact: true }).first()).toBeVisible();
+        await expect(item).toContainText('Published by erik');
+        await expect.poll(async () => [await query(page, 'problem'), await query(page, 'solution'), await query(page, 'task')].flat()).toEqual([]);
+        expect((await query(page, 'story')).map(i => i.name)).toEqual(['Slow Search']);
     });
 
-    test('saves automatically when the profile chooses autosave', async ({ page }) => {
-        await openSignedIn(page, '/tasks');
+    test('choosing a solution cancels the other proposals', async ({ page }) => {
+        await openSignedIn(page, '/problems');
+        await addWork(page);
+        const board = page.locator('app-board');
+        await board.locator('app-sortable-list').first().getByRole('button', { name: /Slow Search/ }).click();
+        const item = board.locator('app-item');
+        await expect(item).toContainText('Choose one of its 2 proposals');
+        await item.locator('app-sortable-list').getByRole('button', { name: /Add Index/ }).click();
+        await item.getByRole('button', { name: 'Choose This Solution' }).click();
+        await expect(item.locator('app-sortable-list').getByRole('button', { name: /Cache Results/ })).toContainText('Cancelled');
+        await expect(item.locator('webui-select').first()).toContainText('Planned');
+    });
+
+    test('a status is saved at once and keeps text that is not saved yet', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        await addWork(page);
+        const board = page.locator('app-board');
+        await board.locator('app-sortable-list').first().getByRole('button', { name: /Add Index/ }).click();
+        const item = board.locator('app-item');
+        await item.getByLabel('Solution name').fill('Add Two Indexes');
+        await expect(item).toContainText('Unsaved changes');
+        await pick(item.locator('webui-select').first(), 'In Review');
+        await expect(board.locator('app-sortable-list').first().getByRole('button', { name: /Add Index/ })).toContainText('In Review');
+        await expect(item.getByLabel('Solution name')).toHaveValue('Add Two Indexes');
+        expect((await query(page, 'solution')).map(i => [i.name, i.status])).toEqual([['Add Index', 'in-review'], ['Cache Results', 'concept']]);
+        await item.getByRole('button', { name: 'Undo' }).click();
+        await expect(item.getByLabel('Solution name')).toHaveValue('Add Index');
+        await expect(item).not.toContainText('Unsaved changes');
+    });
+
+    test('asks before leaving unsaved changes, and staying keeps them', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        await addWork(page);
+        const board = page.locator('app-board');
+        const list = board.locator('app-sortable-list').first();
+        const item = board.locator('app-item');
+        await list.getByRole('button', { name: /Add Index/ }).click();
+        await item.getByLabel('Solution name').fill('Changed');
+        await list.getByRole('button', { name: /Cache Results/ }).click();
+        const dialog = page.locator('webui-dialogs');
+        await expect(dialog).toContainText('You have unsaved changes to this solution.');
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(list.getByRole('button', { name: /Add Index/ })).toHaveAttribute('aria-current', 'true');
+        await expect(item.getByLabel('Solution name')).toHaveValue('Changed');
+        await list.getByRole('button', { name: /Cache Results/ }).click();
+        await dialog.getByRole('button', { name: 'Confirm' }).click();
+        await expect(item.getByLabel('Solution name')).toHaveValue('Cache Results');
+    });
+
+    test('tags: quick tags toggle, others are typed, and the ones links set are refused', async ({ page }) => {
+        await openSignedIn(page, '/problems');
+        await addWork(page);
+        const board = page.locator('app-board');
+        await board.locator('app-sortable-list').first().getByRole('button', { name: /Slow Search/ }).click();
+        const item = board.locator('app-item');
+        await expect(item.getByRole('button', { name: 'Tag as bug' })).toHaveAttribute('aria-pressed', 'true');
+        await item.getByRole('button', { name: 'Tag as blocked' }).click();
+        const input = item.locator('app-tag-input').getByLabel('Tags');
+        await input.fill('project:shop');
+        await input.press('Enter');
+        await expect(item.locator('webui-alert')).toContainText('Task Story sets project: tags for you');
+        await input.fill('search');
+        await input.press('Enter');
+        await item.getByRole('button', { name: 'Save Problem' }).click();
+        await expect.poll(async () => (await query(page, 'problem'))[0].tags).toEqual(['problem:slowsearch', 'bug', 'blocked', 'search', 'person:erik']);
+    });
+
+    test('automatic saving saves what was typed, even when another item is opened first', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        await addWork(page);
         await page.evaluate(async () => {
             const ts = window.taskStory;
             const s = await ts.session();
             await ts.api.request('POST', 'profiles', { id: s.profile.id, name: s.profile.name, saveMode: 'auto' });
-            await ts.api.request('POST', 'items/task', { name: 'Auto', tags: ['demo'] });
             await ts.sessionChanged();
         });
-        const manager = page.locator('app-item-manager');
-        await expect(manager.locator('app-sortable-list').getByRole('button', { name: 'Auto' })).toBeVisible();
-        await expect(manager.getByRole('button', { name: 'Save Task' })).toBeHidden();
-        await manager.locator('webui-switch').getByRole('radio', { name: 'Editor' }).click();
-        await manager.locator('textarea').fill('Saved without clicking Save');
-        await expect.poll(async () => (await api(page, 'POST', 'items/query', { type: 'task', tags: [] }))[0].details, { timeout: 5000 }).toBe('Saved without clicking Save');
+        const board = page.locator('app-board');
+        const list = board.locator('app-sortable-list').first();
+        const item = board.locator('app-item');
+        await list.getByRole('button', { name: /Add Index/ }).click();
+        await expect(item.getByRole('button', { name: 'Save Solution' })).toBeHidden();
+        await item.getByLabel('Solution name').fill('Add Two Indexes');
+        await list.getByRole('button', { name: /Cache Results/ }).click();
+        await expect(item.getByLabel('Solution name')).toHaveValue('Cache Results');
+        await expect(list.getByRole('button', { name: /Add Two Indexes/ })).toBeVisible();
+        await item.getByLabel('Solution name').fill('Cache Everything');
+        await expect.poll(async () => (await query(page, 'solution')).map(i => i.name)).toEqual(['Add Two Indexes', 'Cache Everything']);
     });
 
-    test('lists show linked items: solutions per problem, and each solution\'s problem', async ({ page }) => {
+    test('deleting a problem says what goes with it', async ({ page }) => {
         await openSignedIn(page, '/problems');
-        await page.evaluate(async () => {
-            const ts = window.taskStory;
-            await ts.api.request('POST', 'items/problem', { name: 'Slow Search', tags: [] });
-            await ts.api.request('POST', 'items/solution', { name: 'Add Index', tags: ['problem:slowsearch'] });
-            await ts.api.request('POST', 'items/solution', { name: 'Cache Results', tags: ['problem:slowsearch'] });
-            ts.emit('items', {});
-        });
-        const list = page.locator('app-item-manager app-sortable-list');
-        await expect(list.getByRole('button', { name: /Slow Search/ })).toContainText('2 solutions');
-        await openPage(page, '/solutions');
-        await expect(page.locator('app-item-manager app-sortable-list').getByRole('button', { name: /Add Index/ })).toContainText('Slow Search');
-    });
-
-    test('a task can be marked done, which saves it and crosses it out in the list', async ({ page }) => {
-        await openSignedIn(page, '/tasks');
-        await api(page, 'POST', 'items/task', { name: 'Write docs', tags: ['demo'] });
-        await page.evaluate(() => window.taskStory.emit('items', {}));
-        const manager = page.locator('app-item-manager');
-        const entry = manager.locator('app-sortable-list').getByRole('button', { name: /Write docs/ });
-        await entry.click();
-        await manager.getByRole('button', { name: 'Mark Done' }).click();
-        await expect(manager.getByRole('button', { name: 'Mark Not Done' })).toHaveAttribute('aria-pressed', 'true');
-        await expect(entry).toContainText('Done');
-        await expect(manager.locator('app-sortable-list li[data-mark="done"]')).toHaveCount(1);
-        await expect.poll(async () => (await api(page, 'POST', 'items/query', { type: 'task', tags: [] }))[0].done).toBe(true);
-    });
-
-    test('stories are read only', async ({ page }) => {
-        await openSignedIn(page, '/stories');
-        const manager = page.locator('app-item-manager');
-        await expect(manager).toContainText('Stories are published from problems and cannot be edited.');
-        await expect(manager.getByRole('button', { name: /Add Story/ })).toHaveCount(0);
-        await expect(manager.getByLabel('Name')).toHaveCount(0);
-    });
-
-    test('a story leaves out empty sections, and the list shows when and by whom it was published', async ({ page }) => {
-        await openSignedIn(page, '/stories');
-        await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const problem = await ts.api.request('POST', 'items/problem', { name: 'Slow Login', tags: [], summary: 'Login takes ten seconds.' });
-            const solution = await ts.api.request('POST', 'items/solution', { name: 'Cache Tokens', tags: ['problem:slowlogin'], summary: 'Keep tokens for an hour.' });
-            await ts.api.request('POST', 'stories/publish', { problemId: problem.id, implemented: [solution.id] });
-            ts.emit('items', {});
-        });
-        const manager = page.locator('app-item-manager');
-        const entry = manager.locator('app-sortable-list').getByRole('button', { name: /Slow Login/ });
-        await expect(entry).toContainText('erik');
-        await entry.click();
-        await expect(manager).toContainText('Login takes ten seconds.');
-        await expect(manager).toContainText('Shipped Solutions');
-        await expect(manager).toContainText('Keep tokens for an hour.');
-        // Fields nobody filled in have no heading.
-        for (const empty of ['Who', 'Where', 'Investigation', 'Development Notes']) {
-            await expect(manager.getByRole('heading', { name: empty, exact: true })).toHaveCount(0);
-        }
-        await expect(manager).not.toContainText('(rendered)');
+        await addWork(page);
+        const board = page.locator('app-board');
+        await board.locator('app-sortable-list').first().getByRole('button', { name: /Slow Search/ }).click();
+        await board.locator('app-item').getByRole('button', { name: 'Delete' }).click();
+        const dialog = page.locator('webui-dialogs');
+        await expect(dialog).toContainText('Its 2 solutions and all their tasks are deleted too.');
+        await dialog.getByRole('button', { name: 'Confirm' }).click();
+        await expect(board.locator('app-item')).toContainText('Choose an item to see it here.');
+        await expect.poll(async () => [await query(page, 'problem'), await query(page, 'solution')].flat()).toEqual([]);
     });
 });
 
-test.describe('app-tag-filter', () => {
-    test('filters every manager and offers quick tag toggles', async ({ page }) => {
-        await openSignedIn(page, '/solutions');
-        await api(page, 'POST', 'items/solution', { name: 'One', tags: ['project:alpha'] });
-        await api(page, 'POST', 'items/solution', { name: 'Two', tags: ['project:beta'] });
-        await page.evaluate(() => window.taskStory.emit('items', {}));
-        const filter = page.locator('app-tag-filter');
-        const list = page.locator('app-item-manager app-sortable-list');
-        await expect(list.getByRole('button')).toHaveCount(2);
-        await filter.getByRole('button', { name: 'project:alpha' }).click();
-        await expect(list.getByRole('button')).toHaveCount(1);
-        await expect(list.getByRole('button', { name: 'One' })).toBeVisible();
-        await filter.getByRole('button', { name: 'project:beta' }).click();
-        await expect(list.getByRole('button', { name: 'Two' })).toBeVisible();
-        await expect.poll(() => page.evaluate(() => window.taskStory.filter.get())).toEqual(['project:beta']);
-        await filter.getByRole('button', { name: 'Bug', exact: true }).click();
-        await expect(filter.getByRole('button', { name: 'Bug', exact: true })).toHaveAttribute('aria-pressed', 'true');
-        await expect(list.getByRole('button')).toHaveCount(0);
+test.describe('app-demo-data', () => {
+    test('a guest can try the demo, which sends no request and saves nothing', async ({ page }) => {
+        const requests = [];
+        await page.route('https://api.myfi.ws/**', route => { requests.push(route.request().url()); return route.fulfill({ contentType: 'text/plain', body: '0' }); });
+        await openPage(page, '/demo');
+        const workspace = page.locator('app-workspace');
+        await expect(workspace).toContainText('Demo: you are Alex, on a sample team.');
+        const board = page.locator('app-dashboard app-board').first();
+        const list = board.locator('app-sortable-list').first();
+        await expect(list.getByRole('button', { name: /Checkout Timeouts/ })).toContainText('3 solutions');
+        const before = requests.length;
+        await list.getByRole('button', { name: /Carts Are Lost/ }).click();
+        const item = board.locator('app-item');
+        await item.getByRole('button', { name: 'Delete' }).click();
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(list.getByRole('button', { name: /Carts Are Lost/ })).toHaveCount(0);
+        expect(requests.length).toBe(before);
+        // None of it is in this browser's database, nor in its saved session data.
+        expect(await page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).not.toContain('taskstory-poc');
+        expect(await page.evaluate(() => JSON.stringify(Object.assign({}, sessionStorage, localStorage)))).not.toContain('ts-demo');
+        // Reset Demo brings the sample data back.
+        await workspace.getByRole('button', { name: 'Reset Demo' }).click();
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(list.getByRole('button', { name: /Carts Are Lost/ })).toBeVisible();
     });
 
-    test('is one line, with the quick filter boxes behind More filters', async ({ page }) => {
-        await openSignedIn(page, '/problems');
-        const filter = page.locator('app-tag-filter');
-        const more = filter.getByRole('button', { name: 'More filters' });
-        await expect(filter.getByLabel('Filter by tag, then press Enter')).toBeVisible();
-        await expect(more).toHaveAttribute('aria-expanded', 'false');
-        await expect(filter.getByLabel('Problem Quick Filter')).toBeHidden();
-        await more.click();
-        await expect(more).toHaveAttribute('aria-expanded', 'true');
-        await expect(filter.getByLabel('Problem Quick Filter')).toBeVisible();
-        await more.click();
-        await expect(filter.getByLabel('Problem Quick Filter')).toBeHidden();
-    });
-
-    test('starts with More filters open when a quick filter is in use', async ({ page }) => {
-        await openSignedIn(page, '/problems');
-        await page.evaluate(() => {
-            window.taskStory.filter.setQuick('problem', 'home');
-            const old = document.querySelector('app-tag-filter');
-            old.replaceWith(webui.create('app-tag-filter'));
-        });
-        const filter = page.locator('app-tag-filter');
-        await expect(filter.getByRole('button', { name: 'More filters' })).toHaveAttribute('aria-expanded', 'true');
-        await expect(filter.getByLabel('Problem Quick Filter')).toBeVisible();
-    });
-});
-
-test.describe('app-dashboard', () => {
-    test('manager toggles show and hide managers', async ({ page }) => {
+    test('the demo and the app keep separate work', async ({ page }) => {
         await openSignedIn(page, '/dashboard');
-        const dashboard = page.locator('app-dashboard');
-        await expect(dashboard.locator('app-item-manager')).toHaveCount(0);
-        await dashboard.getByRole('button', { name: 'Problems', exact: true }).click();
-        await dashboard.getByRole('button', { name: 'Tasks', exact: true }).click();
-        await expect(dashboard.locator('app-item-manager')).toHaveCount(2);
-        await expect(dashboard.locator('app-item-manager').first()).toHaveAttribute('type', 'task');
-        await dashboard.getByRole('button', { name: 'Problems', exact: true }).click();
-        await expect(dashboard.locator('app-item-manager')).toHaveCount(1);
+        await api(page, 'POST', 'items/problem', { name: 'Real Work' });
+        await page.getByRole('link', { name: 'Demo', exact: true }).first().click();
+        const list = page.locator('app-dashboard app-board app-sortable-list').first();
+        await expect(list.getByRole('button', { name: /Checkout Timeouts/ })).toBeVisible();
+        await expect(list.getByRole('button', { name: /Real Work/ })).toHaveCount(0);
+        await page.getByRole('link', { name: 'Dashboard', exact: true }).first().click();
+        await expect(list.getByRole('button', { name: /Real Work/ })).toBeVisible();
+        await expect(list.getByRole('button', { name: /Checkout Timeouts/ })).toHaveCount(0);
     });
 });
 
 test.describe('app-story-publisher', () => {
-    test('publishes a problem with its solutions as a story', async ({ page }) => {
+    test('shows what shipped and what was dropped, and keeps the dialog open when publishing fails', async ({ page }) => {
         await openSignedIn(page, '/problems');
-        const problem = await api(page, 'POST', 'items/problem', { name: 'Home Content', tags: [], summary: 'Needs content' });
-        const keep = await api(page, 'POST', 'items/solution', { name: 'Add Content', tags: ['problem:homecontent'] });
-        await api(page, 'POST', 'items/solution', { name: 'Rewrite Hero', tags: ['problem:homecontent'] });
+        const { problem, first, second } = await addWork(page);
+        await api(page, 'POST', `items/solution/${first.id}/status`, { status: 'done' });
         await page.evaluate(id => {
             const publisher = document.createElement('app-story-publisher');
             publisher.setAttribute('problem-id', id);
             document.querySelector('webui-app').appendChild(publisher);
         }, problem.id);
         const publisher = page.locator('app-story-publisher');
-        await expect(publisher).toContainText('Rewrite Hero');
-        await publisher.getByRole('button', { name: 'Rewrite Hero: Implemented. Toggle' }).click();
-        await expect(publisher.getByRole('button', { name: 'Rewrite Hero: Dropped. Toggle' })).toBeVisible();
+        await expect(publisher).toContainText('Index the orders.');
+        // One proposal is still open.
+        await expect(page.evaluate(() => document.querySelector('app-story-publisher').publish())).resolves.toBe(false);
+        await expect(publisher).toContainText('Finish or cancel every solution and task');
+        await api(page, 'POST', `items/solution/${second.id}/status`, { status: 'cancelled' });
         // publish() saves the story, and resolves once it has, so it is called once and awaited.
         await expect(page.evaluate(() => document.querySelector('app-story-publisher').publish())).resolves.toBe(true);
-        const stories = await api(page, 'POST', 'items/query', { type: 'story', tags: [] });
+        const stories = await query(page, 'story');
         expect(stories).toHaveLength(1);
-        expect(stories[0].integratedSolutions).toContain('Add Content');
-        expect(stories[0].droppedSolutions).toContain('Rewrite Hero');
-        expect(stories[0].tags).toEqual(expect.arrayContaining(['problem:homecontent', 'solution:addcontent', 'solution:rewritehero']));
-        await expect.poll(() => api(page, 'POST', 'items/query', { type: 'problem', tags: [] })).toEqual([]);
-        await expect.poll(() => api(page, 'POST', 'items/query', { type: 'solution', tags: [] })).toEqual([]);
-        expect(keep.id).toBeTruthy();
+        expect(stories[0].integratedSolutions).toContain('Add Index');
+        expect(stories[0].droppedSolutions).toContain('Cache Results');
+        expect(stories[0].tags).toEqual(expect.arrayContaining(['problem:slowsearch', 'solution:addindex', 'solution:cacheresults', 'bug']));
     });
 });
 
