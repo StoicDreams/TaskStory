@@ -1,12 +1,49 @@
 import { test, expect, openPage } from './support/site.mjs';
 
-// app-store holds the simulated API. Each test gets a new browser context, so a new, empty IndexedDB.
-async function store(page) {
+// Puts the data layer on a page, and the simulated API when asked for.
+async function store(page, tag = 'app-store') {
     await openPage(page, '/help/workflow');
-    await page.evaluate(() => {
-        document.querySelector('webui-app').appendChild(document.createElement('app-store'));
-    });
+    await page.evaluate(name => { document.querySelector('webui-app').appendChild(document.createElement(name)); }, tag);
     await page.waitForFunction(() => !!window.taskStory);
+}
+
+// The simulated API, with what its tests share: people who have each chosen their name, and short ways to ask for things.
+async function server(page) {
+    await store(page, 'app-simulated-api');
+    await page.waitForFunction(() => !!window.taskStorySimulated);
+    await page.evaluate(() => {
+        window.start = () => {
+            const server = window.taskStorySimulated.createServer();
+            const ids = {};
+            /** A person, whose calls answer with "error {status}: {message}" when refused. */
+            const person = (name, hasProfile = true) => {
+                const id = ids[name] = server.addUser({ name, email: `${name}@example.com` });
+                const api = (method, path, body) => {
+                    try { return server.as(id).call(method, path, body); } catch (ex) { return `error ${ex.status}: ${ex.message}`; }
+                };
+                if (hasProfile) api('POST', 'profile', { name, saveMode: 'explicit' });
+                const link = { problem: 'projectId', solution: 'problemId', task: 'solutionId' };
+                return {
+                    id, api,
+                    add: (type, name, on = '', more = {}) => api('POST', `${type}/create`, Object.assign({ name, tags: [], fields: {} }, link[type] && { [link[type]]: on }, more)),
+                    item: itemId => api('GET', 'item', { itemId }),
+                    status: (itemId, status) => api('PATCH', 'item/status', { itemId, status }),
+                    change: (item, more) => api('PATCH', 'item', Object.assign({ itemId: item.id, projectId: item.projectId || '', name: item.name, tags: item.tags, fields: {} }, more)),
+                    list: (type, more) => api('POST', 'items/query', Object.assign({ type, tags: [], statuses: [] }, more)),
+                };
+            };
+            /** Puts the owner on the Team plan with a team called Core, where they and the members work. Answers its id. */
+            const team = (owner, ...members) => {
+                server.setPlan(owner.id, 'team');
+                owner.api('POST', 'subscription/name', { name: 'Core' });
+                const teamId = owner.api('GET', 'teams')[0].id;
+                members.forEach(name => owner.api('POST', 'subscription/seat/create', { name, email: `${name}@Example.com` }));
+                return teamId;
+            };
+            const join = (who, teamId) => { who.api('GET', 'session'); return who.api('POST', 'session', { teamId }); };
+            return { server, person, team, join };
+        };
+    });
 }
 
 test.describe('app-store', () => {
@@ -17,305 +54,6 @@ test.describe('app-store', () => {
             return [t.fromName('Add Content', 'solution:'), t.fromName('Home -- Content!!', 'problem:'), t.filterName('Bug'), t.fromName('   ', 'problem:'), t.fromName('...', 'problem:'), t.theme('problem:x'), t.theme('blocked')];
         });
         expect(result).toEqual(['solution:addcontent', 'problem:home-content', 'bug', '', '', 'secondary', 'danger']);
-    });
-
-    test('items need a name, get their own tag and an owner, and only the owner can change problems', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            const out = {};
-            out.noProfile = await api('POST', 'items/problem', { name: 'X' });
-            const erik = await api('POST', 'profiles', { name: 'Erik' });
-            out.noName = await api('POST', 'items/problem', { name: ' ' });
-            out.problemTags = (await api('POST', 'items/problem', { name: 'Home Content', tags: ['problem:other', 'person:sam', 'demo'] })).tags;
-            const karina = await api('POST', 'profiles', { name: 'Karina', email: 'karina@example.com' });
-            await api('POST', 'subscription/change', { plan: 'team', name: 'Core' });
-            await api('POST', 'billing/pay');
-            await api('POST', 'subscription/seats', { name: 'Karina', email: 'karina@example.com' });
-            const team = (await api('GET', 'teams'))[0];
-            await api('POST', 'session', { teamId: team.id });
-            const shared = await api('POST', 'items/problem', { name: 'Shared', tags: [] });
-            const idea = await api('POST', 'items/solution', { name: 'Idea', problemId: shared.id });
-            await api('POST', 'session', { profileId: karina.id });
-            await api('POST', 'session', { teamId: team.id });
-            out.karinaSees = (await api('POST', 'items/query', { type: 'problem', tags: [] })).map(i => [i.name, i.canEdit]);
-            out.karinaEdits = await api('POST', 'items/problem', Object.assign({}, shared, { summary: 'mine now' }));
-            out.karinaDeletes = await api('DELETE', `items/problem/${shared.id}`);
-            out.karinaChooses = await api('POST', `items/solution/${idea.id}/choose`);
-            out.owner = (await api('POST', `items/problem/${shared.id}/own`)).owner;
-            out.afterTakingOver = (await api('POST', 'items/problem', Object.assign({}, shared, { summary: 'mine now' }))).summary;
-            await api('POST', 'session', { profileId: erik.id });
-            return out;
-        });
-        expect(result.noProfile).toBe('error 401: Create or pick a profile first.');
-        expect(result.noName).toMatch(/^error 400: Please enter a name/);
-        // Tags that links and owners set are never taken from what someone typed.
-        expect(result.problemTags).toEqual(['problem:homecontent', 'demo', 'person:erik']);
-        expect(result.karinaSees).toEqual([['Shared', false]]);
-        expect(result.karinaEdits).toMatch(/^error 403: Only the owner can change this problem/);
-        expect(result.karinaDeletes).toMatch(/^error 403: Only the owner can delete this problem/);
-        expect(result.karinaChooses).toMatch(/^error 403: Only the owner can choose a solution for this problem/);
-        expect(result.owner).toBe('person:karina');
-        expect(result.afterTakingOver).toBe('mine now');
-    });
-
-    test('solutions come from a problem and tasks from a solution, and their links and tags follow a rename', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            const out = {};
-            await api('POST', 'profiles', { name: 'Erik' });
-            out.loneSolution = await api('POST', 'items/solution', { name: 'Alone', tags: ['problem:slowsearch'] });
-            out.loneTask = await api('POST', 'items/task', { name: 'Alone', tags: ['solution:addindex'] });
-            out.feature = await api('POST', 'items/feature', { name: 'Old kind' });
-            const project = await api('POST', 'items/project', { name: 'Shop' });
-            const problem = await api('POST', 'items/problem', { name: 'Slow Search', projectId: project.id });
-            const solution = await api('POST', 'items/solution', { name: 'Add Index', problemId: problem.id });
-            const task = await api('POST', 'items/task', { name: 'Measure', solutionId: solution.id, tags: ['bug'] });
-            out.statuses = [problem.status, solution.status, task.status];
-            out.taskTags = task.tags.slice().sort();
-            await api('POST', 'items/problem', Object.assign({}, problem, { name: 'Search Is Slow' }));
-            const after = await api('GET', `items/task/${task.id}`);
-            out.renamed = { problem: after.problem.name, solution: after.solution.name, tag: after.tags.includes('problem:searchisslow') };
-            return out;
-        });
-        expect(result.loneSolution).toMatch(/^error 400: A solution belongs to a problem/);
-        expect(result.loneTask).toMatch(/^error 400: A task belongs to a solution/);
-        expect(result.feature).toMatch(/^error 404: Unknown item type feature/);
-        expect(result.statuses).toEqual([undefined, 'concept', 'planned']);
-        expect(result.taskTags).toEqual(['bug', 'problem:slowsearch', 'project:shop', 'solution:addindex']);
-        expect(result.renamed).toEqual({ problem: 'Search Is Slow', solution: 'Add Index', tag: true });
-    });
-
-    test('choosing a solution plans it and cancels the other proposals', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            await api('POST', 'profiles', { name: 'Erik' });
-            const problem = await api('POST', 'items/problem', { name: 'Home' });
-            const ids = [];
-            for (const name of ['A', 'B', 'C']) ids.push((await api('POST', 'items/solution', { name, problemId: problem.id })).id);
-            await api('POST', `items/solution/${ids[2]}/status`, { status: 'in-progress' });
-            await api('POST', `items/solution/${ids[1]}/choose`);
-            return {
-                statuses: (await api('GET', `items/problem/${problem.id}`)).solutions.map(s => [s.name, s.status]),
-                again: await api('POST', `items/solution/${ids[1]}/choose`),
-                taskOnCancelled: await api('POST', 'items/task', { name: 'Late', solutionId: ids[0] }),
-                problemStatus: await api('POST', `items/problem/${problem.id}/status`, { status: 'done' }),
-            };
-        });
-        // Work already under way is left alone.
-        expect(result.statuses).toEqual([['A', 'cancelled'], ['B', 'planned'], ['C', 'in-progress']]);
-        expect(result.again).toBe('error 409: B is already planned.');
-        expect(result.taskOnCancelled).toMatch(/^error 409: A is cancelled/);
-        expect(result.problemStatus).toMatch(/^error 400: Problems have no status/);
-    });
-
-    test('a problem is published once its solutions and tasks are finished, and takes them with it', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            await api('POST', 'profiles', { name: 'Erik' });
-            const problem = await api('POST', 'items/problem', { name: 'Home' });
-            const out = {};
-            out.noSolutions = await api('POST', 'stories/publish', { problemId: problem.id });
-            const kept = await api('POST', 'items/solution', { name: 'Kept', problemId: problem.id });
-            const dropped = await api('POST', 'items/solution', { name: 'Dropped', problemId: problem.id });
-            const task = await api('POST', 'items/task', { name: 'Private work', solutionId: kept.id });
-            await api('POST', `items/solution/${kept.id}/choose`);
-            await api('POST', `items/solution/${kept.id}/status`, { status: 'done' });
-            out.left = (await api('GET', `items/problem/${problem.id}`)).story.left.map(i => i.name);
-            out.tooSoon = await api('POST', 'stories/publish', { problemId: problem.id });
-            await api('POST', `items/task/${task.id}/status`, { status: 'done' });
-            const { story } = await api('POST', 'stories/publish', { problemId: problem.id });
-            out.shipped = story.integratedSolutions.includes('Kept') && !story.integratedSolutions.includes('Dropped');
-            out.dropped = story.droppedSolutions.includes('Dropped');
-            out.mentionsTask = JSON.stringify(story).includes('Private work');
-            out.remaining = [];
-            for (const type of ['problem', 'solution', 'task', 'story']) out.remaining.push((await api('POST', 'items/query', { type, tags: [] })).length);
-            return out;
-        });
-        expect(result.noSolutions).toMatch(/^error 409/);
-        expect(result.left).toEqual(['Private work']);
-        expect(result.tooSoon).toMatch(/^error 409: Finish or cancel every solution and task/);
-        expect(result).toMatchObject({ shipped: true, dropped: true, mentionsTask: false, remaining: [0, 0, 0, 1] });
-    });
-
-    test('deleting a problem deletes its solutions and tasks, and deleting a project keeps its problems', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b);
-            const count = async type => (await api('POST', 'items/query', { type, tags: [] })).length;
-            await api('POST', 'profiles', { name: 'Erik' });
-            const project = await api('POST', 'items/project', { name: 'Shop' });
-            const problem = await api('POST', 'items/problem', { name: 'Home', projectId: project.id });
-            const solution = await api('POST', 'items/solution', { name: 'Fix', problemId: problem.id });
-            await api('POST', 'items/task', { name: 'Work', solutionId: solution.id });
-            await api('DELETE', `items/project/${project.id}`);
-            const kept = await api('GET', `items/problem/${problem.id}`);
-            await api('DELETE', `items/problem/${problem.id}`);
-            return { project: kept.project, tags: kept.tags, left: [await count('problem'), await count('solution'), await count('task')] };
-        });
-        expect(result).toEqual({ project: null, tags: ['problem:home', 'person:erik'], left: [0, 0, 0] });
-    });
-
-    test('tasks stay private: a teammate only sees how many are left', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            const erik = await api('POST', 'profiles', { name: 'Erik' });
-            const karina = await api('POST', 'profiles', { name: 'Karina', email: 'karina@example.com' });
-            await api('POST', 'subscription/change', { plan: 'team', name: 'Core' });
-            await api('POST', 'billing/pay');
-            await api('POST', 'subscription/seats', { name: 'Karina', email: 'karina@example.com' });
-            const teamId = (await api('GET', 'teams'))[0].id;
-            await api('POST', 'session', { teamId });
-            const problem = await api('POST', 'items/problem', { name: 'Home' });
-            const solution = await api('POST', 'items/solution', { name: 'Fix', problemId: problem.id });
-            const task = await api('POST', 'items/task', { name: 'Secret', solutionId: solution.id });
-            await api('POST', 'session', { profileId: karina.id });
-            await api('POST', 'session', { teamId });
-            const seen = await api('GET', `items/solution/${solution.id}`);
-            const out = {
-                tasks: (await api('POST', 'items/query', { type: 'task', tags: [] })).length,
-                direct: await api('GET', `items/task/${task.id}`),
-                mentions: JSON.stringify(seen).includes('Secret'),
-                othersLeft: seen.story.othersLeft,
-            };
-            await api('POST', 'session', { profileId: erik.id });
-            out.erik = (await api('POST', 'items/query', { type: 'task', tags: [] })).map(i => i.name);
-            return out;
-        });
-        expect(result).toEqual({ tasks: 0, direct: 'error 404: Task not found.', mentions: false, othersLeft: 1, erik: ['Secret'] });
-    });
-
-    test('the tasks of someone who left the team stop holding up its stories, and tasks in a team never count toward a personal limit', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            const out = {};
-            const alex = await api('POST', 'profiles', { name: 'Alex' });
-            const sam = await api('POST', 'profiles', { name: 'Sam', email: 'sam@example.com' });
-            await api('POST', 'subscription/change', { plan: 'team', name: 'Core' });
-            await api('POST', 'billing/pay');
-            await api('POST', 'subscription/seats', { name: 'Sam', email: 'sam@example.com' });
-            const teamId = (await api('GET', 'teams'))[0].id;
-            await api('POST', 'session', { teamId });
-            const problem = await api('POST', 'items/problem', { name: 'Shared' });
-            const solution = await api('POST', 'items/solution', { name: 'Idea', problemId: problem.id });
-            await api('POST', 'session', { profileId: sam.id, teamId });
-            await api('POST', 'items/task', { name: 'Never finished', solutionId: solution.id });
-            await api('POST', 'session', { profileId: alex.id });
-            await api('POST', `items/solution/${solution.id}/status`, { status: 'done' });
-            out.before = (await api('GET', `items/problem/${problem.id}`)).story;
-            await api('DELETE', 'subscription/seats/sam%40example.com');
-            out.after = (await api('GET', `items/problem/${problem.id}`)).story;
-            out.published = (await api('POST', 'stories/publish', { problemId: problem.id })).story?.name;
-            // Tasks in the team, then Sam's own at a limit of one.
-            await api('POST', 'subscription/seats', { name: 'Sam', email: 'sam@example.com' });
-            const next = await api('POST', 'items/problem', { name: 'Next' });
-            const plan = await api('POST', 'items/solution', { name: 'Plan', problemId: next.id });
-            await api('POST', 'session', { profileId: sam.id, teamId });
-            await api('POST', 'items/task', { name: 'For the team', solutionId: plan.id });
-            // Sam is still in the team, and their task there doesn't count toward their personal limit.
-            ts.plans[0].tasksPerUser = 1;
-            out.team = (await api('POST', 'items/task', { name: 'Another for the team', solutionId: plan.id })).name;
-            await api('POST', 'session', { profileId: sam.id, teamId: '' });
-            const own = await api('POST', 'items/problem', { name: 'Own' });
-            const ownPlan = await api('POST', 'items/solution', { name: 'Own plan', problemId: own.id });
-            out.first = (await api('POST', 'items/task', { name: 'First', solutionId: ownPlan.id })).name;
-            out.second = await api('POST', 'items/task', { name: 'Second', solutionId: ownPlan.id });
-            return out;
-        });
-        expect(result.before).toMatchObject({ ready: false, othersLeft: 1 });
-        expect(result.after).toMatchObject({ ready: true, othersLeft: 0 });
-        expect(result.published).toBe('Shared');
-        expect(result.first).toBe('First');
-        expect(result.team).toBe('Another for the team');
-        expect(result.second).toMatch(/^error 403: Your Single Developer plan allows 1 tasks\./);
-    });
-
-    test('queries return items with every tag and any chosen status, in order, and sorting a filtered list keeps the rest in place', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b);
-            const names = async body => (await api('POST', 'items/query', Object.assign({ type: 'solution', tags: [] }, body))).map(i => i.name);
-            await api('POST', 'profiles', { name: 'Erik' });
-            const problem = await api('POST', 'items/problem', { name: 'Home' });
-            const ids = {};
-            for (const [name, tags] of [['A', ['x', 'y']], ['B', []], ['C', ['x']], ['D', []]]) {
-                ids[name] = (await api('POST', 'items/solution', { name, tags, problemId: problem.id })).id;
-            }
-            await api('POST', `items/solution/${ids.B}/status`, { status: 'done' });
-            await api('POST', `items/solution/${ids.D}/status`, { status: 'planned' });
-            const out = { x: await names({ tags: ['x'] }), xy: await names({ tags: ['x', 'y'] }), statuses: await names({ statuses: ['done', 'planned'] }) };
-            await api('POST', 'items/solution/sort', { ids: [ids.C, ids.A] });
-            out.sorted = await names({});
-            return out;
-        });
-        expect(result).toEqual({ x: ['A', 'C'], xy: ['A'], statuses: ['B', 'D'], sorted: ['C', 'B', 'A', 'D'] });
-    });
-
-    test('quick tags start with bug and blocked, and never take the tags links set', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            await ts.api.request('POST', 'profiles', { name: 'Erik' });
-            const before = await ts.api.request('GET', 'quick-tags');
-            await ts.api.request('POST', 'quick-tags', { tags: ['Bug', 'Needs Design', 'problem:x', 'bug'] });
-            return [before, await ts.api.request('GET', 'quick-tags')];
-        });
-        expect(result).toEqual([['bug', 'blocked'], ['bug', 'needsdesign']]);
-    });
-
-    test('data saved before links existed is kept: features become problems, and loose work gets somewhere to be found', async ({ page }) => {
-        await openPage(page, '/help/workflow');
-        const result = await page.evaluate(async () => {
-            // The version 2 database, as the site made it before.
-            await new Promise((resolve, reject) => {
-                const req = indexedDB.open('taskstory-poc', 2);
-                req.onupgradeneeded = () => {
-                    const db = req.result;
-                    const profiles = db.createObjectStore('profiles', { keyPath: 'id' });
-                    db.createObjectStore('subscriptions', { keyPath: 'id' });
-                    const meta = db.createObjectStore('meta', { keyPath: 'key' });
-                    const items = db.createObjectStore('items', { keyPath: 'id' });
-                    items.createIndex('scopeType', ['scope', 'type']);
-                    profiles.put({ id: 'p1', name: 'Erik', currentTeamId: '', saveMode: 'explicit', email: '' });
-                    meta.put({ key: 'session', profileId: 'p1' });
-                    const add = (id, type, name, tags, more = {}) => items.put(Object.assign({ id, type, name, tags, sortId: 1, created: '2026-11-01T00:00:00Z', updated: '2026-11-01T00:00:00Z', scope: type === 'task' ? 'profile:p1' : 'personal:p1' }, more));
-                    add('1', 'project', 'Shop', ['project:shop', 'person:erik']);
-                    add('2', 'feature', 'Saved Carts', ['feature:savedcarts', 'project:shop', 'person:erik']);
-                    add('3', 'problem', 'Slow Search', ['problem:slowsearch', 'bug', 'person:erik']);
-                    add('4', 'solution', 'Add Index', ['solution:addindex', 'problem:slowsearch', 'person:erik'], { isImplemented: true });
-                    add('5', 'solution', 'Loose Idea', ['solution:looseidea', 'person:erik']);
-                    add('6', 'task', 'Measure', ['solution:addindex'], { done: true });
-                    add('7', 'task', 'Buy milk', ['home']);
-                };
-                req.onsuccess = () => { req.result.close(); resolve(); };
-                req.onerror = () => reject(req.error);
-            });
-            document.querySelector('webui-app').appendChild(document.createElement('app-store'));
-            while (!window.taskStory) await new Promise(resolve => requestAnimationFrame(resolve));
-            const all = type => window.taskStory.api.request('POST', 'items/query', { type, tags: [] });
-            return {
-                problems: (await all('problem')).map(i => [i.name, i.project && i.project.name, i.canEdit]),
-                solutions: (await all('solution')).map(i => [i.name, i.problem.name, i.status]),
-                tasks: (await all('task')).map(i => [i.name, i.solution.name, i.status, i.tags.includes('home')]),
-            };
-        });
-        const sorted = list => list.slice().sort((x, y) => x[0].localeCompare(y[0]));
-        expect(sorted(result.problems)).toEqual([['Saved Carts', 'Shop', true], ['Slow Search', null, true], ['Unsorted Solutions', null, true], ['Unsorted Tasks', null, true]]);
-        expect(sorted(result.solutions)).toEqual([['Add Index', 'Slow Search', 'done'], ['Loose Idea', 'Unsorted Solutions', 'concept'], ['Unsorted Tasks', 'Unsorted Tasks', 'planned']]);
-        expect(sorted(result.tasks)).toEqual([['Buy milk', 'Unsorted Tasks', 'planned', true], ['Measure', 'Add Index', 'done', false]]);
     });
 
     test('the filter replaces tags with the same prefix and keeps plain tags', async ({ page }) => {
@@ -331,118 +69,369 @@ test.describe('app-store', () => {
         });
         expect(result).toEqual(['problem:two']);
     });
+
+    // MyFi, answering each request with what the test gives for it. Keeps what was sent.
+    async function myfi(page, answer) {
+        const sent = [];
+        await page.route('https://api.myfi.ws/taskstory/**', async route => {
+            const request = route.request();
+            const url = new URL(request.url());
+            if (request.method() !== 'OPTIONS') sent.push([request.method(), `${url.pathname}${url.search}`, request.postData() ? JSON.parse(request.postData()) : null]);
+            return route.fulfill({
+                headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*' },
+                contentType: 'text/plain',
+                ...await answer(url.pathname),
+            });
+        });
+        await store(page);
+        return sent;
+    }
+
+    test('requests go to MyFi as it takes them: fields in the address for GET, and as JSON for the rest', async ({ page }) => {
+        const sent = await myfi(page, () => ({ body: '{"id":"1"}' }));
+        const result = await page.evaluate(async () => {
+            const { request } = window.taskStory.myfi;
+            return [await request('GET', 'item', { itemId: 'a b' }), await request('PATCH', 'item/status', { itemId: '1', status: 'done' }), await request('DELETE', 'item', { itemId: '1' })];
+        });
+        expect(result).toEqual([{ id: '1' }, { id: '1' }, { id: '1' }]);
+        expect(sent).toEqual([
+            ['GET', '/taskstory/item?itemId=a+b', null],
+            ['PATCH', '/taskstory/item/status', { itemId: '1', status: 'done' }],
+            ['DELETE', '/taskstory/item', { itemId: '1' }],
+        ]);
+    });
+
+    test('refusals say why, and other failures say something readable', async ({ page }) => {
+        const answers = {
+            '/taskstory/item': { status: 404, body: 'Item not found.' }, '/taskstory/session': { status: 401, body: '' },
+            '/taskstory/tags': { status: 500, body: '<html>stack trace</html>' }, '/taskstory/teams': { body: '' },
+        };
+        await myfi(page, path => answers[path]);
+        const result = await page.evaluate(() => Promise.all(['item', 'session', 'tags', 'teams'].map(path => window.taskStory.myfi.request('GET', path).catch(ex => [ex.status, ex.message]))));
+        expect(result).toEqual([
+            [404, 'Item not found.'], [401, 'Your sign-in has ended. Please sign in again.'],
+            [500, 'Something went wrong. Please try again.'], [502, 'Something went wrong. Please try again.'],
+        ]);
+    });
+
+    test('the same list asked for twice at once is one request, and a change starts over', async ({ page }) => {
+        const sent = await myfi(page, () => ({ body: '[]' }));
+        await page.evaluate(async () => {
+            const { request } = window.taskStory.myfi;
+            const list = () => request('POST', 'items/query', { type: 'problem', tags: [], statuses: [] });
+            await Promise.all([list(), list()]);
+            // This one was asked for before the change, so it may be missing it.
+            const before = list();
+            await Promise.all([before, request('POST', 'item/own', { itemId: '1' }), list()]);
+            await list();
+        });
+        expect(sent.map(([, path]) => path.replace('/taskstory/', '')).sort()).toEqual(['item/own', 'items/query', 'items/query', 'items/query', 'items/query']);
+    });
 });
 
-test.describe('app-store subscriptions', () => {
-    test('a Team plan is a team: it waits for payment, its seats are members, and leaving it deletes the team data', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            const out = {};
-            const erik = await api('POST', 'profiles', { name: 'Erik', email: 'erik@example.com' });
-            const karina = await api('POST', 'profiles', { name: 'Karina', email: 'karina@example.com' });
-            out.free = (await api('GET', 'subscription')).currentKey;
-            out.seatsOnFree = await api('POST', 'subscription/seats', { name: 'Karina', email: 'karina@example.com' });
-            out.noName = await api('POST', 'subscription/change', { plan: 'team' });
-            out.pending = await api('POST', 'subscription/change', { plan: 'team', name: 'Core' });
-            const team = (await api('GET', 'teams'))[0];
-            await api('POST', 'session', { teamId: team.id });
-            out.pendingSave = await api('POST', 'items/project', { name: 'Alpha', tags: [] });
-            out.paid = await api('POST', 'billing/pay');
-            await api('POST', 'items/project', { name: 'Alpha', tags: [] });
-            out.badSeat = await api('POST', 'subscription/seats', { name: 'Karina', email: 'nope' });
-            await api('POST', 'subscription/seats', { name: 'Karina', email: 'Karina@Example.com' });
-            await api('POST', 'session', { profileId: karina.id });
-            await api('POST', 'session', { teamId: team.id });
-            out.karinaSees = (await api('POST', 'items/query', { type: 'project', tags: [] })).map(i => i.name);
-            await api('POST', 'session', { profileId: erik.id });
-            out.seats = (await api('GET', 'subscription/seats')).map(s => [s.name, s.isActive, s.isRemoveable]);
-            out.currentSeats = (await api('GET', 'subscription')).currentSeats;
-            await api('DELETE', 'subscription/seats/karina%40example.com');
-            out.seatsAfterRemoval = (await api('GET', 'subscription')).currentSeats;
-            await api('POST', 'billing/renewal', { enabled: false });
-            out.expired = await api('POST', 'billing/end-period');
-            out.expiredSave = await api('POST', 'items/project', { name: 'Beta', tags: [] });
-            await api('POST', 'billing/pay');
-            await api('POST', 'subscription/change', { plan: '' });
-            out.teamsAfter = await api('GET', 'teams');
-            out.session = (await api('GET', 'session')).scope;
-            out.status = await api('GET', 'subscription');
+test.describe('app-simulated-api', () => {
+    test('needs a profile, and every field an endpoint takes', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { person } = window.start();
+            const erik = person('Erik', false);
+            const out = { session: erik.api('GET', 'session'), noProfile: erik.list('problem') };
+            out.missing = erik.api('POST', 'profile', { name: 'Erik' });
+            out.after = erik.api('POST', 'profile', { name: 'Erik', saveMode: 'auto' });
+            return out;
+        });
+        expect(result.session).toEqual({ profile: null, team: null, suggestedName: 'Erik' });
+        expect(result.noProfile).toBe('error 409: Choose your Task Story name first.');
+        expect(result.missing).toBe('error 400: Missing saveMode.');
+        expect(result.after.profile).toEqual({ name: 'Erik', saveMode: 'auto', ownerTag: 'person:erik' });
+    });
+
+    test('items need a name, get their own tag and an owner, and only the owner can change problems', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { person, team, join } = window.start();
+            const [erik, karina] = [person('Erik'), person('Karina')];
+            const out = { noName: erik.add('problem', ' '), longName: erik.add('problem', 'x'.repeat(51)) };
+            out.problemTags = erik.add('problem', 'Home Content', '', { tags: ['problem:other', 'person:sam', 'demo'] }).tags;
+            const teamId = team(erik, 'Karina');
+            join(erik, teamId);
+            const shared = erik.add('problem', 'Shared');
+            const idea = erik.add('solution', 'Idea', shared.id);
+            join(karina, teamId);
+            out.karinaSees = karina.list('problem').map(i => [i.name, i.canEdit]);
+            out.karinaEdits = karina.change(shared, { fields: { summary: 'mine now' } });
+            out.karinaDeletes = karina.api('DELETE', 'item', { itemId: shared.id });
+            out.karinaChooses = karina.api('POST', 'solution/choose', { solutionId: idea.id });
+            out.owner = karina.api('POST', 'item/own', { itemId: shared.id }).owner;
+            out.afterTakingOver = karina.change(shared, { fields: { summary: 'mine now' } }).summary;
+            return out;
+        });
+        expect(result.noName).toMatch(/^error 400: Please enter a name/);
+        expect(result.longName).toMatch(/^error 400: A name is one line of at most 50 characters/);
+        // Tags that links and owners set are never taken from what someone typed.
+        expect(result.problemTags).toEqual(['problem:homecontent', 'demo', 'person:erik']);
+        expect(result.karinaSees).toEqual([['Shared', false]]);
+        expect(result.karinaEdits).toMatch(/^error 403: Only the owner can change this problem/);
+        expect(result.karinaDeletes).toMatch(/^error 403: Only the owner can delete this problem/);
+        expect(result.karinaChooses).toMatch(/^error 403: Only the owner can choose a solution for this problem/);
+        expect(result.owner).toBe('person:karina');
+        expect(result.afterTakingOver).toBe('mine now');
+    });
+
+    test('solutions come from a problem and tasks from a solution, and their links and tags follow a rename', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const erik = window.start().person('Erik');
+            const out = { loneSolution: erik.add('solution', 'Alone'), loneTask: erik.add('task', 'Alone'), feature: erik.list('feature') };
+            const project = erik.add('project', 'Shop');
+            const problem = erik.add('problem', 'Slow Search', project.id);
+            const solution = erik.add('solution', 'Add Index', problem.id);
+            const task = erik.add('task', 'Measure', solution.id, { tags: ['bug'] });
+            out.statuses = [problem.status, solution.status, task.status];
+            out.taskTags = task.tags.slice().sort();
+            erik.change(problem, { name: 'Search Is Slow' });
+            const after = erik.item(task.id);
+            out.renamed = { problem: after.problem.name, solution: after.solution.name, tag: after.tags.includes('problem:searchisslow') };
+            return out;
+        });
+        expect(result.loneSolution).toMatch(/^error 400: A solution belongs to a problem/);
+        expect(result.loneTask).toMatch(/^error 400: A task belongs to a solution/);
+        expect(result.feature).toMatch(/^error 400: type must be/);
+        expect(result.statuses).toEqual([undefined, 'concept', 'planned']);
+        expect(result.taskTags).toEqual(['bug', 'problem:slowsearch', 'project:shop', 'solution:addindex']);
+        expect(result.renamed).toEqual({ problem: 'Search Is Slow', solution: 'Add Index', tag: true });
+    });
+
+    test('choosing a solution plans it and cancels the other proposals', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const erik = window.start().person('Erik');
+            const problem = erik.add('problem', 'Home');
+            const ids = ['A', 'B', 'C'].map(name => erik.add('solution', name, problem.id).id);
+            erik.status(ids[2], 'in-progress');
+            const choose = () => erik.api('POST', 'solution/choose', { solutionId: ids[1] });
+            choose();
+            return {
+                statuses: erik.item(problem.id).solutions.map(s => [s.name, s.status]),
+                again: choose(),
+                taskOnCancelled: erik.add('task', 'Late', ids[0]),
+                problemStatus: erik.status(problem.id, 'done'),
+            };
+        });
+        // Work already under way is left alone.
+        expect(result.statuses).toEqual([['A', 'cancelled'], ['B', 'planned'], ['C', 'in-progress']]);
+        expect(result.again).toMatch(/^error 409: This solution is no longer a concept/);
+        expect(result.taskOnCancelled).toMatch(/^error 409: This solution is cancelled/);
+        expect(result.problemStatus).toMatch(/^error 400: Only solutions and tasks have a status/);
+    });
+
+    test('a problem is published once its solutions and tasks are finished, and takes them with it', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const erik = window.start().person('Erik');
+            const problem = erik.add('problem', 'Home');
+            const publish = () => erik.api('POST', 'story/publish', { problemId: problem.id });
+            const out = { noSolutions: publish() };
+            const kept = erik.add('solution', 'Kept', problem.id, { fields: { devNotes: 'Uses the cart table' } });
+            erik.add('solution', 'Dropped', problem.id);
+            const task = erik.add('task', 'Private work', kept.id);
+            erik.api('POST', 'solution/choose', { solutionId: kept.id });
+            erik.status(kept.id, 'done');
+            out.left = erik.item(problem.id).story.left.map(i => i.name);
+            out.tooSoon = publish();
+            erik.status(task.id, 'done');
+            const preview = erik.api('GET', 'story/preview', { problemId: problem.id });
+            const { story } = publish();
+            out.samePreview = preview.state.ready && preview.story.integratedSolutions === story.integratedSolutions;
+            out.shipped = story.integratedSolutions.includes('Uses the cart table') && !story.integratedSolutions.includes('Dropped');
+            out.dropped = story.droppedSolutions.includes('Dropped');
+            out.mentionsTask = JSON.stringify(story).includes('Private work');
+            out.remaining = ['problem', 'solution', 'task', 'story'].map(type => erik.list(type).length);
+            return out;
+        });
+        expect(result.noSolutions).toMatch(/^error 409/);
+        expect(result.left).toEqual(['Private work']);
+        expect(result.tooSoon).toMatch(/^error 409: Finish or cancel every solution and task/);
+        expect(result).toMatchObject({ samePreview: true, shipped: true, dropped: true, mentionsTask: false, remaining: [0, 0, 0, 1] });
+    });
+
+    test('deleting a problem deletes its solutions and tasks, and deleting a project keeps its problems', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const erik = window.start().person('Erik');
+            const project = erik.add('project', 'Shop');
+            const problem = erik.add('problem', 'Home', project.id);
+            erik.add('task', 'Work', erik.add('solution', 'Fix', problem.id).id);
+            erik.api('DELETE', 'item', { itemId: project.id });
+            const kept = erik.item(problem.id);
+            erik.api('DELETE', 'item', { itemId: problem.id });
+            return { project: kept.project, tags: kept.tags, left: ['problem', 'solution', 'task'].map(type => erik.list(type).length) };
+        });
+        expect(result).toEqual({ project: null, tags: ['problem:home', 'person:erik'], left: [0, 0, 0] });
+    });
+
+    test('tasks stay private: a teammate only sees how many are left', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { person, team, join } = window.start();
+            const [erik, karina] = [person('Erik'), person('Karina')];
+            const teamId = team(erik, 'Karina');
+            join(erik, teamId);
+            const solution = erik.add('solution', 'Fix', erik.add('problem', 'Home').id);
+            const task = erik.add('task', 'Secret', solution.id);
+            join(karina, teamId);
+            const seen = karina.item(solution.id);
+            return { tasks: karina.list('task').length, direct: karina.item(task.id), mentions: JSON.stringify(seen).includes('Secret'), othersLeft: seen.story.othersLeft, erik: erik.list('task').map(i => i.name) };
+        });
+        expect(result).toEqual({ tasks: 0, direct: 'error 404: Item not found.', mentions: false, othersLeft: 1, erik: ['Secret'] });
+    });
+
+    test('the tasks of someone who left the team stop holding up its stories, and tasks in a team never count toward a personal limit', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { person, team, join } = window.start();
+            const [alex, sam] = [person('Alex'), person('Sam')];
+            const teamId = team(alex, 'Sam');
+            join(alex, teamId);
+            join(sam, teamId);
+            const problem = alex.add('problem', 'Shared');
+            const solution = alex.add('solution', 'Idea', problem.id);
+            const limit = sam.api('GET', 'plans')[0].tasksPerUser;
+            for (let i = 0; i <= limit; i++) sam.add('task', `Task ${i}`, solution.id);
+            alex.status(solution.id, 'done');
+            const out = { limit, before: alex.item(problem.id).story };
+            sam.api('POST', 'session', { teamId: '' });
+            const own = sam.add('solution', 'Own plan', sam.add('problem', 'Own').id);
+            for (let i = 0; i < limit; i++) out.lastOwn = sam.add('task', `Mine ${i}`, own.id).name;
+            out.over = sam.add('task', 'One more', own.id);
+            alex.api('DELETE', 'subscription/seat', { seatId: alex.api('GET', 'subscription/seats')[1].seatId });
+            out.after = alex.item(problem.id).story;
+            out.published = alex.api('POST', 'story/publish', { problemId: problem.id }).story.name;
+            return out;
+        });
+        expect(result.before).toMatchObject({ ready: false, othersLeft: result.limit + 1 });
+        expect(result.after).toMatchObject({ ready: true, othersLeft: 0 });
+        expect(result.published).toBe('Shared');
+        expect(result.lastOwn).toBe(`Mine ${result.limit - 1}`);
+        expect(result.over).toContain(`error 403: Your Single Developer plan allows ${result.limit} tasks.`);
+    });
+
+    test('queries return items with every tag and any chosen status, in order, and sorting a filtered list keeps the rest in place', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const erik = window.start().person('Erik');
+            const names = more => erik.list('solution', more).map(i => i.name);
+            const problem = erik.add('problem', 'Home');
+            const ids = {};
+            [['A', ['x', 'y']], ['B', []], ['C', ['x']], ['D', []]].forEach(([name, tags]) => { ids[name] = erik.add('solution', name, problem.id, { tags }).id; });
+            erik.status(ids.B, 'done');
+            erik.status(ids.D, 'planned');
+            const out = { x: names({ tags: ['x'] }), xy: names({ tags: ['x', 'y'] }), statuses: names({ statuses: ['done', 'planned'] }) };
+            erik.api('POST', 'items/sort', { type: 'solution', ids: [ids.C, ids.A] });
+            out.sorted = names();
+            return out;
+        });
+        expect(result).toEqual({ x: ['A', 'C'], xy: ['A'], statuses: ['B', 'D'], sorted: ['C', 'B', 'A', 'D'] });
+    });
+
+    test('quick tags start with bug and blocked, and never take the tags links set', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const erik = window.start().person('Erik');
+            const before = erik.api('GET', 'quicktags');
+            erik.api('POST', 'quicktags', { tags: ['Bug', 'Needs Design', 'problem:x', 'bug'] });
+            return [before, erik.api('GET', 'quicktags')];
+        });
+        expect(result).toEqual([['bug', 'blocked'], ['bug', 'needsdesign']]);
+    });
+
+    test('a Team plan has a team with seats, which is read only while the plan is off', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { server, person, team, join } = window.start();
+            const [erik, karina] = [person('Erik'), person('Karina')];
+            const seat = email => erik.api('POST', 'subscription/seat/create', { name: 'Karina', email });
+            const out = { free: erik.api('GET', 'subscription').currentKey, nameOnFree: erik.api('POST', 'subscription/name', { name: 'Core' }), seatOnFree: seat('karina@example.com') };
+            server.setPlan(erik.id, 'team');
+            out.noTeam = seat('karina@example.com');
+            const teamId = team(erik);
+            out.badSeat = seat('nope');
+            out.seats = seat('Karina@Example.com').map(s => [s.name, s.email, s.isActive, s.isRemoveable]);
+            out.notYet = karina.api('POST', 'session', { teamId });
+            join(erik, teamId);
+            erik.add('project', 'Alpha');
+            out.karina = join(karina, teamId).team;
+            out.karinaSees = karina.list('project').map(i => i.name);
+            out.used = erik.api('GET', 'subscription').currentSeats;
+            server.setPlan(erik.id, 'team', '2020-01-01T00:00:00Z');
+            out.lapsed = erik.add('project', 'Beta');
+            out.stillThere = erik.list('project').map(i => i.name);
+            server.setPlan(erik.id, 'team');
+            out.renewed = erik.add('project', 'Beta').name;
             return out;
         });
         expect(result.free).toBe('');
-        expect(result.seatsOnFree).toBe('error 400: Seats are only available on Team plans.');
-        expect(result.noName).toMatch(/^error 400: Please enter a name for your subscription/);
-        expect(result.pending).toMatchObject({ currentKey: 'team', isActive: false, name: 'Core' });
-        expect(result.pendingSave).toMatch(/^error 403: The Core subscription is not active/);
-        expect(result.paid).toMatchObject({ currentKey: 'team', isActive: true, renewalEnabled: true });
-        expect(result.badSeat).toBe('error 400: Enter a valid email address.');
+        expect(result.nameOnFree).toBe('error 403: A team needs a Team plan.');
+        expect(result.seatOnFree).toBe('error 403: Seats are only available on Team plans.');
+        expect(result.noTeam).toBe('error 409: Name your team first.');
+        expect(result.badSeat).toBe('error 400: An email is required.');
+        expect(result.seats).toEqual([['Erik', '', false, false], ['Karina', 'k***@e***.com', false, true]]);
+        expect(result.notYet).toBe('error 403: You are not a member of that team.');
+        expect(result.karina).toMatchObject({ name: 'Core', isOwner: false, ownerName: 'Erik', members: 2, active: true });
         expect(result.karinaSees).toEqual(['Alpha']);
-        expect(result.seats).toEqual([['Erik', true, false], ['Karina', true, true]]);
-        expect(result.currentSeats).toBe(2);
-        // Karina's seat was used this billing cycle, so it is still billed.
-        expect(result.seatsAfterRemoval).toBe(2);
-        expect(Date.parse(result.expired.currentExpiration)).toBeLessThan(Date.now());
-        expect(result.expiredSave).toMatch(/^error 403: The Core subscription is not active/);
-        expect(result.teamsAfter).toEqual([]);
-        expect(result.session).toMatch(/^personal:/);
-        expect(result.status).toMatchObject({ currentKey: '', isActive: false });
+        expect(result.used).toBe(2);
+        expect(result.lapsed).toMatch(/^error 403: This team's subscription is not active/);
+        expect(result.stillThere).toEqual(['Alpha']);
+        expect(result.renewed).toBe('Beta');
     });
 
-    test('the free plan limits items, and a paid plan removes the limits', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
-            const free = ts.plans.find(p => p.key === '');
-            await api('POST', 'profiles', { name: 'Erik' });
-            for (let i = 0; i < free.projects; i++) await api('POST', 'items/project', { name: `P${i}`, tags: [] });
-            const out = {};
-            out.overProjects = await api('POST', 'items/project', { name: 'One more', tags: [] });
-            const problemId = (await api('POST', 'items/problem', { name: 'Home', tags: [] })).id;
-            for (let i = 0; i < free.solutionsPerProblem; i++) await api('POST', 'items/solution', { name: `S${i}`, problemId });
-            out.overSolutions = await api('POST', 'items/solution', { name: 'One more', problemId });
-            const existing = (await api('POST', 'items/query', { type: 'project', tags: [] }))[0];
-            out.editStillWorks = (await api('POST', 'items/project', Object.assign({}, existing, { summary: 'edit' }))).summary;
-            await api('POST', 'subscription/change', { plan: 'solo-pro' });
-            out.stillPending = await api('POST', 'items/project', { name: 'Pending', tags: [] });
-            await api('POST', 'billing/pay');
-            out.afterPaying = (await api('POST', 'items/project', { name: 'Paid', tags: [] })).name;
-            out.teams = await api('GET', 'teams');
-            out.free = free;
+    test('the free plan limits new items, and a paid plan removes the limits', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { server, person } = window.start();
+            const erik = person('Erik');
+            const [free] = erik.api('GET', 'plans');
+            for (let i = 0; i < free.projects; i++) erik.add('project', `P${i}`);
+            const out = { free, overProjects: erik.add('project', 'One more') };
+            const problem = erik.add('problem', 'Home');
+            for (let i = 0; i < free.solutionsPerProblem; i++) erik.add('solution', `S${i}`, problem.id);
+            out.overSolutions = erik.add('solution', 'One more', problem.id);
+            out.editStillWorks = erik.change(erik.list('project')[0], { fields: { summary: 'edit' } }).summary;
+            server.setPlan(erik.id, 'solo-pro');
+            out.afterPaying = erik.add('project', 'Paid').name;
             return out;
         });
         const { free } = result;
         expect(result.overProjects).toContain(`error 403: Your Single Developer plan allows ${free.projects} projects`);
         expect(result.overSolutions).toContain(`error 403: Your Single Developer plan allows ${free.solutionsPerProblem} solutions for each problem`);
         expect(result.editStillWorks).toBe('edit');
-        expect(result.stillPending).toContain(`error 403: Your Single Developer plan allows ${free.projects} projects`);
         expect(result.afterPaying).toBe('Paid');
-        expect(result.teams).toEqual([]);
     });
 
-    test('stories older than the plan keeps them are deleted', async ({ page }) => {
-        await store(page);
-        const result = await page.evaluate(async () => {
-            const ts = window.taskStory;
-            await ts.api.request('POST', 'profiles', { name: 'Erik' });
-            for (const name of ['Old', 'New']) {
-                const problem = await ts.api.request('POST', 'items/problem', { name });
-                const solution = await ts.api.request('POST', 'items/solution', { name: `${name} fix`, problemId: problem.id });
-                await ts.api.request('POST', `items/solution/${solution.id}/status`, { status: 'done' });
-                await ts.api.request('POST', 'stories/publish', { problemId: problem.id });
-            }
-            // Age one story past the free plan's retention directly in IndexedDB.
-            const days = ts.plans.find(p => p.key === '').storyRetentionDays;
-            const db = await new Promise(r => { const req = indexedDB.open('taskstory-poc'); req.onsuccess = () => r(req.result); });
-            const stories = await ts.api.request('POST', 'items/query', { type: 'story', tags: [] });
-            const old = stories.find(s => s.name === 'Old');
-            old.created = new Date(Date.now() - (days + 1) * 864e5).toISOString();
-            await new Promise(r => { const tx = db.transaction('items', 'readwrite'); tx.objectStore('items').put(old); tx.oncomplete = r; });
-            db.close();
-            return (await ts.api.request('POST', 'items/query', { type: 'story', tags: [] })).map(s => s.name);
+    test('a plan hides the stories older than it keeps, and one that keeps them longer shows them again', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { server, person } = window.start();
+            const erik = person('Erik');
+            const publish = name => {
+                const problem = erik.add('problem', name);
+                erik.status(erik.add('solution', `${name} fix`, problem.id).id, 'done');
+                erik.api('POST', 'story/publish', { problemId: problem.id });
+            };
+            const now = Date.now();
+            const RealDate = Date;
+            const days = erik.api('GET', 'plans')[0].storyRetentionDays;
+            // Publishes one story as if it were a day longer ago than the free plan shows.
+            window.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [now - (days + 1) * 864e5])); } };
+            publish('Old');
+            window.Date = RealDate;
+            publish('New');
+            const names = () => erik.list('story').map(i => i.name);
+            const out = [names()];
+            server.setPlan(erik.id, 'solo-pro');
+            out.push(names());
+            return out;
         });
-        expect(result).toEqual(['New']);
+        expect(result).toEqual([['New'], ['Old', 'New']]);
     });
 });

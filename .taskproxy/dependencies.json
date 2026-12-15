@@ -1,0 +1,80 @@
+{
+  "checked": 1797361755944,
+  "dependencies": [
+    {
+      "current": "1.65.2",
+      "dev": true,
+      "file": "package.json",
+      "inRange": "1.66.0",
+      "manager": "npm",
+      "name": "@playwright/test",
+      "newest": "1.66.0",
+      "notices": [],
+      "range": "^1.65.2",
+      "step": "minor",
+      "update": "npm install '@playwright/test@1.66.0' --save-dev",
+      "updateInRange": "npm install '@playwright/test@1.66.0' --save-dev",
+      "vulnerable": []
+    },
+    {
+      "current": "15.5.0",
+      "dev": true,
+      "file": "package.json",
+      "inRange": "15.5.0",
+      "manager": "npm",
+      "name": "@sinonjs/fake-timers",
+      "newest": "15.5.0",
+      "notices": [],
+      "range": "^15.5.0",
+      "step": "",
+      "update": null,
+      "updateInRange": null,
+      "vulnerable": []
+    },
+    {
+      "current": "6.2.9",
+      "dev": true,
+      "file": "package.json",
+      "inRange": "6.2.9",
+      "manager": "npm",
+      "name": "fake-indexeddb",
+      "newest": "6.2.9",
+      "notices": [],
+      "range": "^6.2.9",
+      "step": "",
+      "update": null,
+      "updateInRange": null,
+      "vulnerable": []
+    },
+    {
+      "current": "31.0.1",
+      "dev": true,
+      "file": "package.json",
+      "inRange": "31.3.0",
+      "manager": "npm",
+      "name": "jsdom",
+      "newest": "31.3.0",
+      "notices": [],
+      "range": "^31.0.1",
+      "step": "minor",
+      "update": "npm install jsdom@31.3.0 --save-dev",
+      "updateInRange": "npm install jsdom@31.3.0 --save-dev",
+      "vulnerable": []
+    },
+    {
+      "current": "5.1.2",
+      "dev": true,
+      "file": "package.json",
+      "inRange": "5.1.2",
+      "manager": "npm",
+      "name": "vitest",
+      "newest": "5.1.2",
+      "notices": [],
+      "range": "^5.1.2",
+      "step": "",
+      "update": null,
+      "updateInRange": null,
+      "vulnerable": []
+    }
+  ]
+}

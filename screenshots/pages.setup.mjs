@@ -1,5 +1,5 @@
 import { expect, routeToFile, readText } from '../tests/support/site.mjs';
-import { addSampleData, dashboardPicture, openItem, showWork } from './sample-data.mjs';
+import { dashboardPicture, openItem, showWork, signIn } from './sample-data.mjs';
 
 // Task Story's setup for screenshots/pages.shots.mjs. App pages show the sample team with Alex signed in,
 // and each list page opens one of its items, so the pictures show the app in use rather than empty forms.
@@ -27,7 +27,7 @@ async function useFreshDashboardPicture(page) {
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false });
     const picture = await dashboardPicture(page);
-    // Leave the page as a visitor's: normal resolution, signed out, and none of the sample data.
+    // Leave the page as a visitor's: normal resolution, signed out, and none of its saved choices.
     await session.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await session.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'all' });
     await session.detach();
@@ -36,7 +36,7 @@ async function useFreshDashboardPicture(page) {
 }
 
 export async function setup(page, route) {
-    if (isAppPage(route)) await addSampleData(page);
+    if (isAppPage(route)) await signIn(page);
     else if (readText(routeToFile(route)).includes(DASHBOARD)) await useFreshDashboardPicture(page);
 }
 

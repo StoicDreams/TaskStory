@@ -1,8 +1,8 @@
-/* Wraps every app page. Guests see a sign-in prompt, signed-in visitors without a local profile create one,
- * and everyone else sees a strip with their profile and team, then the page itself.
+/* Wraps every app page. Guests see a sign-in prompt, people who are new to Task Story choose the name their teammates see,
+ * and everyone else sees a strip with their name and team, then the page itself.
  * <app-workspace view="dashboard|manager|account|subscription" type="problem"></app-workspace>
  * <app-workspace view="dashboard" demo></app-workspace> is open to everyone, with sample data kept in the page's memory.
- * Sign-in is real (MyFi). Profiles stand in for MyFi accounts during the POC.
+ * Sign-in is their Stoic Dreams account's (MyFi).
  */
 "use strict"
 {
@@ -38,19 +38,22 @@
             const t = this;
             const ts = window.taskStory;
             if (!t._demo && !webui.isSignedIn) {
+                ts.signedOut();
                 t.show('guest', () => t.guest());
                 return;
             }
+            if (!t._state || t._state === 'guest') t.show('loading', () => [webui.create('p', { role: 'status', text: 'Opening Task Story...' })]);
             let session;
             try {
                 session = await ts.session();
             } catch (ex) {
-                t.show(`error`, () => t.problem(ts.message(ex, 'Could not open the local database.')));
+                if (ex.status === 401) t.show('guest', () => t.guest());
+                else t.show('error', () => t.problem(ts.message(ex)));
                 return;
             }
             if (!t.isConnected || (!t._demo && !webui.isSignedIn)) return;
             if (!session.profile) {
-                t.show('setup', () => t.setup());
+                t.show('setup', () => t.setup(session.suggestedName));
                 return;
             }
             if (t._demo) t.renderDemoStrip();
@@ -80,21 +83,23 @@
             return [quote];
         },
         problem(message) {
-            return [webui.create('webui-alert', { variant: 'danger', show: '', text: message })];
+            const again = webui.create('webui-button', { theme: 'primary', 'start-icon': 'repeat', text: 'Try Again' });
+            again.addEventListener('click', () => this.render());
+            return [webui.create('webui-alert', { variant: 'danger', show: '', text: message }), again];
         },
-        setup() {
+        setup(suggestedName) {
             const ts = window.taskStory;
             const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3' });
             const col = webui.create('webui-flex', { column: '', gap: '2' });
-            col.appendChild(webui.create('h2', { class: 'my-0', text: 'Create your profile' }));
-            col.appendChild(webui.create('p', { text: 'During this preview, Task Story keeps your data in this browser. Choose the name your teammates will see. It also becomes your owner tag, such as person:yourname.' }));
+            col.appendChild(webui.create('h2', { class: 'my-0', text: 'Choose your name' }));
+            col.appendChild(webui.create('p', { text: 'This is the name your teammates see. It also becomes your owner tag, such as person:yourname. You can change it later in Profile and Teams.' }));
             const name = webui.create('webui-input-text', { label: 'Display name', maxlength: '50' });
+            name.value = suggestedName || '';
             const error = webui.create('webui-alert', { variant: 'danger' });
-            const create = webui.create('webui-button', { theme: 'primary', text: 'Create Profile' });
+            const create = webui.create('webui-button', { theme: 'primary', text: 'Start' });
             const submit = async () => {
                 try {
-                    await ts.api.request('POST', 'profiles', { name: name.value });
-                    await ts.sessionChanged();
+                    await ts.saveProfile({ name: name.value, saveMode: 'explicit' });
                 } catch (ex) {
                     error.innerText = ts.message(ex);
                     error.setAttribute('show', '');

@@ -3,6 +3,7 @@
  * A solution is drafted from its problem and a task from its solution, by the buttons of the Next Step box, so links are
  * made here and never by hand. Fires "item" (detail.type and detail.id) when it shows another item.
  * Text, tags, and the project are saved with Save, or automatically, depending on the profile. A status is saved at once.
+ * Requests that change the item go one at a time, so a slow answer never puts back what a later one changed.
  */
 "use strict"
 {
@@ -18,12 +19,15 @@
             t._savedJson = '';
             t._quick = [];
             t._unsubs = [];
+            // An item can be asked for before connected has run, which waits for the components this one uses.
+            t._whenReady = new Promise(resolve => { t._ready = resolve; });
         },
         connected() {
             const t = this;
             t._api = window.taskStory.api;
             t.listen();
             if (!t._item) t.clear();
+            t._ready();
         },
         reconnected() {
             this.listen();
@@ -44,33 +48,49 @@
                 ts.on('items', detail => { if (!detail || detail.source !== t) t.refresh(); }),
                 ts.on('quick-tags', () => t.refresh()),
                 ts.on('filter', () => t.renderFilter()),
-                ts.on('session', () => { t._api = ts.api; t.clear(); }),
+                ts.on('session', () => { t._api = ts.api; t._opening = null; t.clear(); }),
             ];
         },
 
         // Showing items ---------------------------------------------------------
         async open(type, id) {
             const t = this;
-            const ts = window.taskStory;
-            if (t._item && t._item.id === id) return true;
-            if (!(await t.leave())) return false;
-            try {
-                const [session, quick, item] = await Promise.all([ts.session(), t._api.request('GET', 'quick-tags'), t._api.request('GET', `items/${type}/${id}`)]);
-                t._session = session;
-                t._quick = quick;
-                t.show(item);
+            if (t._item && t._item.id === id) {
+                t._opening = null;
                 return true;
+            }
+            const item = await t.replace(type, () => t._api.request('GET', 'item', { itemId: id }), 'Could not open this item.');
+            if (item) t.show(item);
+            return !!item;
+        },
+        /**
+         * Reads what is needed to show another item, and answers with what load does. Answers null when it should not be
+         * shown: the person is keeping their changes to this one, another was asked for meanwhile, or it could not be read.
+         */
+        async replace(type, load, fallback) {
+            const t = this;
+            const ts = window.taskStory;
+            const opening = t._opening = {};
+            await t._whenReady;
+            if (!(await t.leave())) return null;
+            const left = t._item && t.json();
+            try {
+                const [item, session, quick, projects] = await Promise.all([load(), ts.session(), t._api.request('GET', 'quicktags'), t.loadProjects(type)]);
+                // Anything written while this was on its way is asked about too.
+                if (t._opening === opening && t._item && t.json() !== left && !(await t.leave())) return null;
+                if (t._opening !== opening) return null;
+                Object.assign(t, { _session: session, _quick: quick, _projects: projects });
+                return item;
             } catch (ex) {
-                t.clear(ts.message(ex, 'Could not open this item.'));
-                return false;
+                if (t._opening === opening) t.clear(ts.message(ex, fallback));
+                return null;
             }
         },
         /** Starts a new item. details: problem for a solution, solution for a task, and tags or project for a problem. */
         async draft(type, details = {}) {
             const t = this;
             const ts = window.taskStory;
-            if (!(await t.leave())) return false;
-            [t._session, t._quick, t._projects] = await Promise.all([ts.session(), t._api.request('GET', 'quick-tags'), t.loadProjects(type)]);
+            if (!(await t.replace(type, () => true, 'Could not start a new item.'))) return false;
             const item = Object.assign({ id: '', type, name: '', tags: [], canEdit: true, status: ts.types[type].firstStatus || '' }, details);
             ts.types[type].fields.forEach(f => { item[f.key] = ''; });
             t.show(item);
@@ -78,9 +98,8 @@
             t._name.shadowRoot?.querySelector('input')?.focus();
             return true;
         },
-        async show(item) {
+        show(item) {
             const t = this;
-            if (item.type === 'problem' && !t._projects) t._projects = await t.loadProjects(item.type);
             t._item = t.working(item);
             t._savedJson = t.json();
             t.build();
@@ -88,7 +107,7 @@
             t.dispatchEvent(new CustomEvent('item', { bubbles: true, detail: { type: item.type, id: item.id } }));
         },
         loadProjects(type) {
-            return type === 'problem' ? this._api.request('POST', 'items/query', { type: 'project', tags: [] }) : Promise.resolve(null);
+            return type === 'problem' ? this._api.request('POST', 'items/query', { type: 'project', tags: [], statuses: [] }) : Promise.resolve(null);
         },
         clear(message) {
             const t = this;
@@ -104,13 +123,16 @@
             const { _item: item } = t;
             if (!item || !item.id) return;
             try {
-                const [latest, quick, projects] = await Promise.all([t._api.request('GET', `items/${item.type}/${item.id}`), t._api.request('GET', 'quick-tags'), t.loadProjects(item.type)]);
+                const [latest, quick, projects] = await Promise.all([t._api.request('GET', 'item', { itemId: item.id }), t._api.request('GET', 'quicktags'), t.loadProjects(item.type)]);
                 if (t._item !== item) return;
                 t._quick = quick;
                 t._projects = projects;
                 t.take(latest);
             } catch (ex) {
-                if (t._item === item) t.clear(ex.status === 404 ? 'This item was deleted or published.' : window.taskStory.message(ex));
+                if (t._item !== item) return;
+                // What is written here is kept when the item could not be read, such as while offline.
+                if (ex.status === 404) t.clear('This item was deleted or published.');
+                else t.showError(window.taskStory.message(ex));
             }
         },
         // Takes what the API answered, without losing edits made since it was asked.
@@ -237,7 +259,7 @@
             row.append(t._quickRow, t._tagInput);
             t._owner = webui.create('webui-flex', { wrap: '', align: 'center' });
             t._ownerText = webui.create('span', { class: 'f-small' });
-            t._takeBtn = t.button('Take Ownership', { theme: 'info', 'start-icon': 'user-check' }, () => t.act(() => t._api.request('POST', `items/${t._item.type}/${t._item.id}/own`)));
+            t._takeBtn = t.button('Take Ownership', { theme: 'info', 'start-icon': 'user-check' }, () => t.act(() => t._api.request('POST', 'item/own', { itemId: t._item.id })));
             t._owner.append(t._ownerText, t._takeBtn);
             row.append(t._owner);
             return row;
@@ -502,7 +524,7 @@
                 const left = item.tasks.filter(i => !ts.isFinished(i.status)).length;
                 if (item.status === 'concept') {
                     if (!item.canChoose) return { text: 'A proposal. The problem\'s owner chooses which solution to build.', steps: [addTask] };
-                    return { text: 'A proposal. Research it and compare it, then choose the one to build. Choosing it cancels the other proposals.', steps: [{ label: 'Choose This Solution', icon: 'check', theme: 'success', run: () => t.act(() => t._api.request('POST', `items/solution/${item.id}/choose`)) }, addTask] };
+                    return { text: 'A proposal. Research it and compare it, then choose the one to build. Choosing it cancels the other proposals.', steps: [{ label: 'Choose This Solution', icon: 'check', theme: 'success', run: () => t.act(() => t._api.request('POST', 'solution/choose', { solutionId: item.id })) }, addTask] };
                 }
                 if (ts.isFinished(item.status)) {
                     return { text: item.story.ready ? 'Finished, and so is everything else for its problem. Open the problem to publish its story.' : 'Finished. Its problem can be published once its other work is too.' };
@@ -576,15 +598,19 @@
             if (!item || item.type === 'story' || (item.id && !t.isPending())) return;
             const sent = t.snapshot();
             const sentJson = JSON.stringify(sent);
-            const links = { problemId: item.problemId, solutionId: item.solutionId };
+            const { name, tags, projectId } = sent;
+            const fields = Object.fromEntries(t.config().fields.map(f => [f.key, sent[f.key]]));
+            const link = { problem: { projectId }, solution: { problemId: item.problemId }, task: { solutionId: item.solutionId } }[item.type];
             if (isAuto) t._status.innerText = 'Saving...';
             const work = (async () => {
                 try {
-                    const saved = await t._api.request('POST', `items/${item.type}`, Object.assign({}, sent, links));
+                    const saved = item.id
+                        ? await t._api.request('PATCH', 'item', { itemId: item.id, projectId, name, tags, fields })
+                        : await t._api.request('POST', `${item.type}/create`, Object.assign({ name, tags, fields }, link));
                     if (t._item === item) {
                         const edits = t.json() === sentJson ? null : Object.assign(t.snapshot(), { id: saved.id });
                         if (!item.id) {
-                            await t.show(saved);
+                            t.show(saved);
                             if (edits) { t.apply(edits); t.render(true); }
                         } else {
                             t._item = t.working(saved);
@@ -613,24 +639,38 @@
         async act(send) {
             const t = this;
             const ts = window.taskStory;
-            const item = t._item;
-            try {
-                const latest = await send();
-                if (t._item !== item) return;
-                t.clearError();
-                t.take(latest);
-                ts.emit('items', { source: t });
-            } catch (ex) {
-                if (t._item === item) {
+            const { id } = t._item;
+            const isShown = () => !!t._item && t._item.id === id;
+            // Until it answers, the next step shown is the one just taken.
+            const next = t._next;
+            next.inert = true;
+            while (t._busy) await t._busy;
+            const work = (async () => {
+                if (!isShown()) return;
+                try {
+                    const latest = await send();
+                    if (isShown()) {
+                        t.clearError();
+                        t.take(latest);
+                    }
+                    ts.emit('items', { source: t });
+                } catch (ex) {
+                    if (!isShown()) return;
                     t.showError(ts.message(ex));
                     t.render(false);
                 }
-            }
+            })();
+            t._busy = work;
+            await work;
+            t._busy = null;
+            next.inert = false;
+            if (isShown()) t.renderState();
         },
         setStatus(status) {
             const t = this;
             if (!t._item.id || status === t._item.status) return;
-            t.act(() => t._api.request('POST', `items/${t._item.type}/${t._item.id}/status`, { status }));
+            const itemId = t._item.id;
+            t.act(() => t._api.request('PATCH', 'item/status', { itemId, status }));
         },
         undo() {
             const t = this;
@@ -652,8 +692,12 @@
             }[item.type] || '';
             webui.dialog.confirm(webui.escapeHtml(`Delete the ${label} "${item.name}"?${under} This cannot be undone.`), async () => {
                 try {
-                    await t._api.request('DELETE', `items/${item.type}/${item.id}`);
-                    if (t._item === item) t.clear();
+                    // Nothing is left to save once it is deleted.
+                    clearTimeout(t._autosaveTimer);
+                    t._autosaveTimer = 0;
+                    while (t._busy) await t._busy;
+                    await t._api.request('DELETE', 'item', { itemId: item.id });
+                    if (t._item && t._item.id === item.id) t.clear();
                     webui.alert(webui.escapeHtml(`Deleted ${item.name}.`), 'success');
                     ts.emit('items', { source: t });
                 } catch (ex) {

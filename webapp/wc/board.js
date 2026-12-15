@@ -162,8 +162,8 @@
                 if (!session.profile) return;
                 const [items, projects, quick, tags] = await Promise.all([
                     t._api.request('POST', 'items/query', { type, tags: ts.filter.get(), statuses: t.shownStatuses() }),
-                    t._api.request('POST', 'items/query', { type: 'project', tags: [] }),
-                    t._api.request('GET', 'quick-tags'),
+                    t._api.request('POST', 'items/query', { type: 'project', tags: [], statuses: [] }),
+                    t._api.request('GET', 'quicktags'),
                     t._api.request('GET', 'tags'),
                 ]);
                 if (load !== t._load) return;
@@ -280,9 +280,11 @@
             const t = this;
             const ts = window.taskStory;
             try {
-                await t._api.request('POST', `items/${t._listType}/sort`, { ids });
+                await t._api.request('POST', 'items/sort', { type: t._listType, ids });
                 ts.emit('items', { source: t._item });
             } catch (ex) {
+                // Back to the order it has.
+                t.renderList();
                 t.showError(ts.message(ex, 'Could not save the new order.'));
             }
         },
@@ -298,7 +300,7 @@
                 cancel: 'Cancel',
                 onconfirm: async () => {
                     try {
-                        await t._api.request('POST', 'quick-tags', { tags: input.tags });
+                        await t._api.request('POST', 'quicktags', { tags: input.tags });
                         ts.emit('quick-tags');
                         return true;
                     } catch (ex) {

@@ -73,6 +73,7 @@
 	<link rel="modulepreload" href="https://cdn.myfi.ws/js/mdparse.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/plans.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alerts.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app.min.js" crossorigin="anonymous" />
@@ -92,7 +93,7 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="7d1c4a2af2">
+	<meta name="webui-prerender" content="bd816c45dc">
 </head>
 
 <body>
@@ -100,14 +101,14 @@
 	<webui-app data-removeclass=".nav|open;.shared|open">
 		<div data-prerendered>
 <h2>Plans</h2>
-<p>Task Story is in development, so these plans and prices are not final. Plans and pricing may change without notice.</p>
+<p>Task Story is in development, so paid plans are not for sale yet, and these plans and prices are not final. Plans and pricing may change without notice.</p>
 <h2>Questions</h2>
 <h3>What counts as a seat?</h3>
-<p>In Team plans, seats are charged based on active usage per month. Users are considered active if they use Task Story while signed in at least once during the billing cycle.</p>
+<p>In Team plans, only the seats used in a month are charged. A seat is used when its person opens Task Story while signed in at least once that month.</p>
 <h3>What happens when I reach a free plan limit?</h3>
-<p>Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some or change plans in My Subscription.</p>
+<p>Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some. Paid plans have higher limits or none, once they are for sale.</p>
 <h3>What is story retention?</h3>
-<p>Stories older than your plan's story retention are deleted automatically.</p>
+<p>Your plan shows the stories published within its story retention. Older ones are hidden, and a plan that keeps stories longer shows them again. A story is deleted once it is older than any plan keeps.</p>
 		</div>
 		<webui-drawer slot="left" class="nav elevation-20" docked="true" data-state="slot|docked" data-moveable data-dockable>
 			<webui-flex justify="center" slot="header">

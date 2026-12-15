@@ -9,24 +9,16 @@ export async function signIn(page) {
 }
 
 /**
- * Signs in and adds the demo's sample data (webapp/wc/demo-data.js) to the app: one team, Acme Web, with Alex signed in.
- * The app runs against the simulated API, so nothing here reaches a real account. Leaves the page on /dashboard.
+ * Opens the dashboard signed in. On localhost the app runs on its simulated API, with the demo's sample data
+ * (webapp/wc/demo-data.js): one team, Acme Web, with Alex signed in. Each page opened starts with that data again, and
+ * nothing here reaches a real account.
  */
-export async function addSampleData(page) {
+export async function openSampleTeam(page) {
     await signIn(page);
     await page.goto('/dashboard');
     // The first page of each test loads every component cold, and with several workers at once that can take
     // well over the default 5 seconds.
-    await expect(page.locator('app-workspace')).toContainText('Create your profile', { timeout: 30000 });
-    await page.evaluate(async () => {
-        document.body.appendChild(webui.create('app-demo-data'));
-        await customElements.whenDefined('app-demo-data');
-        document.querySelector('app-demo-data').remove();
-        const ts = window.taskStory;
-        await window.taskStoryDemo.seed((method, path, body) => ts.api.request(method, path, body));
-        await ts.sessionChanged();
-    });
-    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex · Team: Acme Web');
+    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex · Team: Acme Web', { timeout: 30000 });
 }
 
 /** Opens an item from a board's list, and waits until it shows. */
@@ -107,11 +99,11 @@ export async function showWork(page) {
 }
 
 /**
- * Adds the sample data and returns a picture of the dashboard with a problem open beside the list.
+ * Opens the sample team and returns a picture of the dashboard with a problem open beside the list.
  * The home page shows this picture, so both site.shots.mjs (which saves it) and the home page's screenshot take it here.
  */
 export async function dashboardPicture(page) {
-    await addSampleData(page);
+    await openSampleTeam(page);
     await showWork(page);
     // Keep hover tooltips out of the picture.
     await page.mouse.move(0, 0);

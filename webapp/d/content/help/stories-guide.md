@@ -12,4 +12,4 @@ Stories cannot be edited after publishing, but they can be deleted. Tasks are pr
 
 Use **Find a story** to search by any words in a story.
 
-Stories are kept for as long as your plan allows, then deleted automatically. See <webui-link href="/pricing">plans and pricing</webui-link>.
+Stories are shown for as long as your plan keeps them, then hidden. They are deleted once they are older than any plan keeps. See <webui-link href="/pricing">plans and pricing</webui-link>.

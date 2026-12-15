@@ -1,11 +1,10 @@
-/* Profile and team settings for the POC, in place of the legacy account panel.
- * Profiles stand in for MyFi accounts, so several can be created and switched between to test sharing in one browser.
- * Teams come from Team subscriptions (see app-subscription): a profile whose email matches a seat is a member.
+/* Profile and team settings: the name teammates see, how changes are saved, and the team worked in.
+ * Teams come from Team plans (see app-subscription): the account whose email has a seat is a member.
  */
 "use strict"
 {
     webui.define('app-account', {
-        preload: 'app:store button flex paper quote input-text switch alert',
+        preload: 'app:store button flex paper input-text switch alert link',
         constructor() {
             this._unsubs = [];
         },
@@ -27,14 +26,14 @@
             t._unsubs.forEach(fn => fn());
             t._unsubs = [window.taskStory.on('session', () => t.render())];
         },
-        async act(handler, success) {
-            const ts = window.taskStory;
+        // Each change answers with the new session, which shows the page again.
+        async act(change, success) {
             try {
-                await handler();
-                await ts.sessionChanged();
-                if (success) webui.alert(webui.escapeHtml(success), 'success');
+                await change();
+                webui.alert(webui.escapeHtml(success), 'success');
             } catch (ex) {
-                webui.alert(webui.escapeHtml(ts.message(ex)), 'danger');
+                webui.alert(webui.escapeHtml(window.taskStory.message(ex)), 'danger');
+                this.render();
             }
         },
         section(title, note) {
@@ -48,38 +47,37 @@
         async render() {
             const t = this;
             const ts = window.taskStory;
-            let session, profiles, teams;
+            const render = t._render = {};
+            let session, teams;
             try {
                 session = await ts.session();
                 if (!session.profile) return;
-                [profiles, teams] = await Promise.all([ts.api.request('GET', 'profiles'), ts.api.request('GET', 'teams')]);
+                teams = await ts.api.request('GET', 'teams');
             } catch (ex) {
-                t.replaceChildren(webui.create('webui-alert', { variant: 'danger', show: '', text: ts.message(ex) }));
+                if (render === t._render) t.replaceChildren(webui.create('webui-alert', { variant: 'danger', show: '', text: ts.message(ex) }));
                 return;
             }
+            if (render !== t._render) return;
             const me = session.profile;
             const frag = document.createDocumentFragment();
 
             // My profile
-            const [mine, mineCol] = t.section('My Profile', `Your owner tag is ${ts.personTag(me)}.`);
+            const [mine, mineCol] = t.section('My Profile', `Your owner tag is ${me.ownerTag}.`);
             const nameRow = webui.create('webui-flex', { gap: '2', align: 'flex-end', wrap: '' });
             const name = webui.create('webui-input-text', { label: 'Display name', maxlength: '50' });
             name.value = me.name;
-            const email = webui.create('webui-input-text', { label: 'Email', maxlength: '300', helper: 'Stands in for your Stoic Dreams account email. Team seats are matched by email.' });
-            email.value = me.email || '';
-            const rename = webui.create('webui-button', { theme: 'primary', text: 'Save Profile' });
-            rename.addEventListener('click', () => t.act(() => ts.api.request('POST', 'profiles', { id: me.id, name: name.value, email: email.value }), 'Profile saved.'));
-            nameRow.appendChild(name);
-            nameRow.appendChild(email);
-            nameRow.appendChild(rename);
+            const rename = webui.create('webui-button', { theme: 'primary', text: 'Save Name' });
+            rename.addEventListener('click', () => t.act(() => ts.saveProfile({ name: name.value, saveMode: me.saveMode }), 'Name saved.'));
+            nameRow.append(name, rename);
             mineCol.appendChild(nameRow);
-            mineCol.appendChild(webui.create('p', { class: 'f-small', text: 'Changing your name also changes the owner tag on the items you own.' }));
+            mineCol.appendChild(webui.create('p', { class: 'f-small', text: 'Your teammates see this name. Changing it also changes the owner tag on the items you own.' }));
             const saveRow = webui.create('webui-flex', { gap: '2', align: 'center', wrap: '' });
             saveRow.appendChild(webui.create('span', { text: 'Saving:' }));
             const saveMode = webui.create('webui-switch', { label: 'Saving', options: 'Save explicitly|Save automatically', value: me.saveMode === 'auto' ? 'Save automatically' : 'Save explicitly', theme: 'secondary' });
             saveMode.addEventListener('change', () => {
                 const mode = saveMode.value === 'Save automatically' ? 'auto' : 'explicit';
-                t.act(() => ts.api.request('POST', 'profiles', { id: me.id, name: me.name, saveMode: mode }), mode === 'auto' ? 'Changes now save automatically.' : 'Changes now save when you click Save.');
+                if (mode === me.saveMode) return;
+                t.act(() => ts.saveProfile({ name: me.name, saveMode: mode }), mode === 'auto' ? 'Changes now save automatically.' : 'Changes now save when you click Save.');
             });
             saveRow.appendChild(saveMode);
             mineCol.appendChild(saveRow);
@@ -91,11 +89,7 @@
             select.setAttribute('aria-label', 'Current team');
             // Full-size, in the page's font and colors, rather than a small browser default.
             Object.assign(select.style, { font: 'inherit', fontSize: '1rem', color: 'inherit', background: 'var(--color-background)', border: '1px solid currentColor', borderRadius: '4px', padding: '0.35em 0.5em', maxWidth: '24rem' });
-            const personal = document.createElement('option');
-            personal.value = '';
-            personal.innerText = 'Personal space (no team)';
-            select.appendChild(personal);
-            teams.forEach(team => {
+            [{ id: '', name: 'Personal space (no team)' }].concat(teams).forEach(team => {
                 const o = document.createElement('option');
                 o.value = team.id;
                 o.innerText = team.name;
@@ -107,50 +101,21 @@
             frag.appendChild(current);
 
             // Teams
-            const [teamsBox, teamsCol] = t.section('Teams', 'Teams come from Team subscriptions. The subscription owner adds a seat for each person by email, and the subscription name is the team name.');
+            const [teamsBox, teamsCol] = t.section('Teams', 'Teams come from Team plans. The owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.');
             if (!teams.length) teamsCol.appendChild(webui.create('p', { text: 'You are not on a team yet.' }));
-            teams.forEach(team => teamsCol.appendChild(t.teamCard(team, me, profiles)));
-            teamsCol.appendChild(webui.create('webui-link', { href: '/account/subscription', text: 'Manage your plan and seats in My Subscription' }));
+            teams.forEach(team => teamsCol.appendChild(t.teamCard(team)));
+            teamsCol.appendChild(webui.create('webui-link', { href: '/account/subscription', text: 'See your plan and seats in My Subscription' }));
             frag.appendChild(teamsBox);
-
-            // Profiles
-            const [profBox, profCol] = t.section('Local Profiles', 'For this preview only: profiles stand in for Stoic Dreams accounts, so you can switch between people in this browser to test ownership and team sharing.');
-            profiles.forEach(p => {
-                const row = webui.create('webui-flex', { gap: '2', align: 'center', wrap: '' });
-                row.appendChild(webui.create('span', { text: `${p.name} (${ts.personTag(p)})${p.email ? ` ${p.email}` : ''}${p.id === me.id ? ' - you' : ''}` }));
-                if (p.id !== me.id) {
-                    const use = webui.create('webui-button', { theme: 'info', 'start-icon': 'user-check', text: 'Switch To', 'aria-label': `Switch to ${p.name}` });
-                    use.addEventListener('click', () => t.act(() => ts.setSession({ profileId: p.id }), `Switched to ${p.name}.`));
-                    row.appendChild(use);
-                }
-                const del = webui.create('webui-button', { theme: 'danger', 'start-icon': 'trash', text: 'Delete', 'aria-label': `Delete the profile ${p.name}` });
-                del.addEventListener('click', () => {
-                    webui.dialog.confirm(webui.escapeHtml(`Delete the profile ${p.name}, their private tasks, and their personal items? This cannot be undone.`), () => t.act(() => ts.api.request('DELETE', `profiles/${p.id}`), 'Profile deleted.'));
-                });
-                row.appendChild(del);
-                profCol.appendChild(row);
-            });
-            const addRow = webui.create('webui-flex', { gap: '2', align: 'flex-end', wrap: '' });
-            const newName = webui.create('webui-input-text', { label: 'New profile name', maxlength: '50' });
-            const newEmail = webui.create('webui-input-text', { label: 'New profile email', maxlength: '300' });
-            const add = webui.create('webui-button', { theme: 'primary', 'start-icon': 'user-plus', text: 'Add Profile' });
-            add.addEventListener('click', () => t.act(() => ts.api.request('POST', 'profiles', { name: newName.value, email: newEmail.value }), 'Profile added.'));
-            addRow.appendChild(newName);
-            addRow.appendChild(newEmail);
-            addRow.appendChild(add);
-            profCol.appendChild(addRow);
-            frag.appendChild(profBox);
 
             t.replaceChildren(frag);
         },
-        teamCard(team, me, profiles) {
-            const owner = profiles.find(p => p.id === team.ownerId);
+        teamCard(team) {
             const card = webui.create('webui-paper', { elevation: '10', class: 'pa-2' });
             const col = webui.create('webui-flex', { column: '', gap: '1' });
             col.appendChild(webui.create('h3', { class: 'my-0', text: team.name }));
-            const who = team.ownerId === me.id ? 'You own this team' : `Owner: ${owner ? owner.name : 'unknown'}`;
-            col.appendChild(webui.create('span', { class: 'f-small', text: `${who} · ${team.members.length} member${team.members.length === 1 ? '' : 's'}` }));
-            if (!team.active) col.appendChild(webui.create('span', { class: 'f-small', text: 'The subscription is not active, so the team\'s items are read only until it is paid.' }));
+            const who = team.isOwner ? 'You own this team' : `Owner: ${team.ownerName || 'unknown'}`;
+            col.appendChild(webui.create('span', { class: 'f-small', text: `${who} · ${team.members} member${team.members === 1 ? '' : 's'}` }));
+            if (!team.active) col.appendChild(webui.create('span', { class: 'f-small', text: 'The Team plan is not active, so the team\'s items are read only until it is.' }));
             card.appendChild(col);
             return card;
         }

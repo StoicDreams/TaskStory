@@ -1,6 +1,6 @@
-/* Sample data for Demo mode, and for the site's screenshots: a team called Acme Web, with Alex signed in, and work at every
- * step of the workflow. Defines window.taskStoryDemo. Only the demo downloads this file.
- * seed(call) adds it through the simulated API it is given, so the sample data follows the same rules as anyone's work.
+/* Sample data for Demo mode, for the app on localhost, and for the site's screenshots: a team called Acme Web, with Alex
+ * signed in, and work at every step of the workflow. Defines window.taskStoryDemo. The live app never downloads this file.
+ * seed(server) adds it through the simulated API (app-simulated-api), so it follows the same rules as anyone's work.
  */
 "use strict"
 {
@@ -79,44 +79,39 @@
         ],
     };
 
-    async function seed(call) {
-        const ids = {};
-        for (const person of people) ids[person.name] = (await call('POST', 'profiles', person)).id;
-        await call('POST', 'subscription/change', { plan: 'team', name: 'Acme Web' });
-        await call('POST', 'billing/pay');
-        for (const person of people.slice(1)) await call('POST', 'subscription/seats', person);
-        const teamId = (await call('GET', 'teams'))[0].id;
-        let signedIn = '';
-        const as = async name => {
-            if (name === signedIn) return;
-            await call('POST', 'session', { profileId: ids[name] });
-            await call('POST', 'session', { teamId });
-            signedIn = name;
-        };
-        await as('Alex');
+    /** Adds the sample team to a simulated server, and answers the id of Alex, who it is shown to. */
+    function seed(server) {
+        const on = {};
+        people.forEach(person => { on[person.name] = server.addUser(person); });
+        const as = name => server.as(on[name]);
+        server.setPlan(on.Alex, 'team');
+        people.forEach(({ name }) => as(name).call('POST', 'profile', { name, saveMode: 'explicit' }));
+        as('Alex').call('POST', 'subscription/name', { name: 'Acme Web' });
+        people.slice(1).forEach(person => as('Alex').call('POST', 'subscription/seat/create', person));
+        const teamId = as('Alex').call('GET', 'teams')[0].id;
+        people.forEach(({ name }) => {
+            // Opening the app is what gives someone their seat.
+            as(name).call('GET', 'session');
+            as(name).call('POST', 'session', { teamId });
+        });
+        const add = (by, type, item, link) => as(by).call('POST', `${type}/create`, Object.assign({ name: item.name, tags: item.tags || [], fields: item }, link)).id;
+        const setStatus = (by, itemId, status) => status && as(by).call('PATCH', 'item/status', { itemId, status });
         const projectIds = {};
-        for (const project of projects) projectIds[project.key] = (await call('POST', 'items/project', project)).id;
-        const addProblem = async problem => {
-            await as(problem.by);
-            const { id } = await call('POST', 'items/problem', Object.assign({}, problem, { projectId: projectIds[problem.project] }));
-            for (const solution of problem.solutions) {
-                await as(solution.by);
-                const saved = await call('POST', 'items/solution', Object.assign({}, solution, { problemId: id }));
-                for (const task of solution.tasks || []) {
-                    const added = await call('POST', 'items/task', Object.assign({}, task, { solutionId: saved.id }));
-                    if (task.status) await call('POST', `items/task/${added.id}/status`, { status: task.status });
-                }
-                if (solution.status) await call('POST', `items/solution/${saved.id}/status`, { status: solution.status });
-            }
-            return id;
+        projects.forEach(project => { projectIds[project.key] = add('Alex', 'project', project); });
+        const addProblem = problem => {
+            const problemId = add(problem.by, 'problem', problem, { projectId: projectIds[problem.project] });
+            problem.solutions.forEach(solution => {
+                const solutionId = add(solution.by, 'solution', solution, { problemId });
+                (solution.tasks || []).forEach(task => setStatus(solution.by, add(solution.by, 'task', task, { solutionId }), task.status));
+                setStatus(solution.by, solutionId, solution.status);
+            });
+            return problemId;
         };
-        const oldId = await addProblem(published);
-        await as('Alex');
-        await call('POST', 'stories/publish', { problemId: oldId });
-        for (const problem of problems) await addProblem(problem);
-        await as('Alex');
+        as('Alex').call('POST', 'story/publish', { problemId: addProblem(published) });
+        problems.forEach(addProblem);
+        return on.Alex;
     }
 
     window.taskStoryDemo = { seed };
-    webui.define('app-demo-data', {});
+    webui.define('app-demo-data', { preload: 'app:simulated-api' });
 }

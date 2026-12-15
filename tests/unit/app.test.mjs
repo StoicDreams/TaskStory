@@ -1,6 +1,7 @@
 import { test, expect, openPage } from './support/site.mjs';
 
-// The roles endpoint answers 1 (a signed-in user). Everything else the app does goes through the simulated API in IndexedDB.
+// The roles endpoint answers 1 (a signed-in user). On localhost the app runs on its simulated API (app-simulated-api), which
+// answers the way MyFi does, so nothing else is sent.
 async function signIn(page) {
     await page.route('https://api.myfi.ws/**', route => route.fulfill({
         headers: { 'access-control-allow-origin': new URL(page.url() === 'about:blank' ? 'http://localhost' : page.url()).origin, 'access-control-allow-credentials': 'true' },
@@ -9,18 +10,35 @@ async function signIn(page) {
     }));
 }
 
-async function openSignedIn(page, route, profileName = 'Erik') {
+// Opens a page as someone new to Task Story, in place of the sample team the app has on localhost.
+// Their server is kept as window.server, and their account's id as window.me.
+async function openNew(page, route, name) {
     await signIn(page);
     await openPage(page, route);
+    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex');
+    await page.evaluate(async who => {
+        window.server = window.taskStorySimulated.createServer();
+        window.me = window.server.addUser({ name: who, email: 'erik@example.com' });
+        await window.taskStory.useApi(window.server.as(window.me));
+    }, name);
+}
+
+async function openSignedIn(page, route, name = 'Erik') {
+    await openNew(page, route, name);
     const workspace = page.locator('app-workspace');
-    await expect(workspace).toContainText('Create your profile');
-    await workspace.getByLabel('Display name').fill(profileName);
-    await workspace.getByRole('button', { name: 'Create Profile' }).click();
-    await expect(workspace).toContainText(`Signed in as ${profileName}`);
+    await expect(workspace.getByLabel('Display name')).toHaveValue(name);
+    await workspace.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(workspace).toContainText(`Signed in as ${name}`);
 }
 
 async function api(page, method, path, body) {
     return page.evaluate(([m, p, b]) => window.taskStory.api.request(m, p, b), [method, path, body]);
+}
+
+/** Adds an item with the text fields and link given. */
+function add(page, type, { name, tags = [], projectId = '', problemId, solutionId, ...fields }) {
+    const link = { project: {}, problem: { projectId }, solution: { problemId }, task: { solutionId } }[type];
+    return api(page, 'POST', `${type}/create`, { name, tags, fields, ...link });
 }
 
 test.describe('app-workspace', () => {
@@ -33,10 +51,56 @@ test.describe('app-workspace', () => {
         await expect(page.locator('app-dashboard')).toHaveCount(0);
     });
 
-    test('asks a signed-in visitor for a profile, then shows the page', async ({ page }) => {
-        await openSignedIn(page, '/dashboard');
+    test('asks someone new for the name their team sees, starting with their account\'s, then shows the page', async ({ page }) => {
+        await openNew(page, '/dashboard', 'Erik G');
+        const workspace = page.locator('app-workspace');
+        await expect(workspace).toContainText('Choose your name');
+        await expect(page.locator('app-dashboard')).toHaveCount(0);
+        const name = workspace.getByLabel('Display name');
+        await expect(name).toHaveValue('Erik G');
+        await name.fill('!!');
+        await workspace.getByRole('button', { name: 'Start', exact: true }).click();
+        await expect(workspace).toContainText('with at least one letter or digit');
+        await name.fill('Erik');
+        await workspace.getByRole('button', { name: 'Start', exact: true }).click();
+        await expect(workspace).toContainText('Signed in as Erik · Personal space (no team)');
         await expect(page.locator('app-dashboard')).toHaveCount(1);
-        await expect(page.locator('app-workspace')).toContainText('Personal space (no team)');
+    });
+
+    test('says when Task Story can\'t be reached, and tries again', async ({ page }) => {
+        await openSignedIn(page, '/dashboard');
+        await page.evaluate(() => {
+            const { ApiError } = window.taskStory;
+            window.offline = true;
+            const real = window.server.as(window.me);
+            const request = async (...args) => {
+                if (window.offline) throw new ApiError(0, 'Could not reach Task Story.');
+                return real.request(...args);
+            };
+            return window.taskStory.useApi({ request }).catch(() => { });
+        });
+        // The page is open already, so it is left as it was until it has to load again.
+        const workspace = page.locator('app-workspace');
+        await page.evaluate(() => webui.setData('session-user-role', 0));
+        await expect(workspace).toContainText('Sign in with your Stoic Dreams account');
+        await page.evaluate(() => webui.setData('session-user-role', 1));
+        await expect(workspace).toContainText('Could not reach Task Story.');
+        await page.evaluate(() => { window.offline = false; });
+        await workspace.getByRole('button', { name: 'Try Again' }).click();
+        await expect(workspace).toContainText('Signed in as Erik');
+    });
+
+    test('someone who signs in after another person sees their own session', async ({ page }) => {
+        await openSignedIn(page, '/dashboard');
+        await page.evaluate(() => {
+            webui.setData('session-user-role', 0);
+            const id = window.server.addUser({ name: 'Karina', email: 'karina@example.com' });
+            window.server.as(id).call('POST', 'profile', { name: 'Karina', saveMode: 'explicit' });
+            window.taskStory.api.request = window.server.as(id).request;
+        });
+        await expect(page.locator('app-workspace')).toContainText('Sign in with your Stoic Dreams account');
+        await page.evaluate(() => webui.setData('session-user-role', 1));
+        await expect(page.locator('app-workspace')).toContainText('Signed in as Karina');
     });
 
     test('the dashboard guide and the Markdown guide are tabs in the Help bubble', async ({ page }) => {
@@ -76,14 +140,14 @@ async function pick(select, option) {
 
 // A problem with two proposals, and the board showing it.
 async function addWork(page) {
-    const problem = await api(page, 'POST', 'items/problem', { name: 'Slow Search', tags: ['bug'], summary: 'Search takes ten seconds.' });
-    const first = await api(page, 'POST', 'items/solution', { name: 'Add Index', problemId: problem.id, summary: 'Index the orders.' });
-    const second = await api(page, 'POST', 'items/solution', { name: 'Cache Results', problemId: problem.id });
+    const problem = await add(page, 'problem', { name: 'Slow Search', tags: ['bug'], summary: 'Search takes ten seconds.' });
+    const first = await add(page, 'solution', { name: 'Add Index', problemId: problem.id, summary: 'Index the orders.' });
+    const second = await add(page, 'solution', { name: 'Cache Results', problemId: problem.id });
     await page.evaluate(() => window.taskStory.emit('items', {}));
     return { problem, first, second };
 }
 
-const query = (page, type) => api(page, 'POST', 'items/query', { type, tags: [] });
+const query = (page, type) => api(page, 'POST', 'items/query', { type, tags: [], statuses: [] });
 
 test.describe('app-board', () => {
     test('work starts with a problem: the dashboard never offers a new solution or task', async ({ page }) => {
@@ -117,10 +181,10 @@ test.describe('app-board', () => {
     test('statuses, quick tags, and the project each narrow the list', async ({ page }) => {
         await openSignedIn(page, '/solutions');
         const { first } = await addWork(page);
-        const project = await api(page, 'POST', 'items/project', { name: 'Shop' });
-        const other = await api(page, 'POST', 'items/problem', { name: 'Late Emails', projectId: project.id });
-        await api(page, 'POST', 'items/solution', { name: 'Send Sooner', problemId: other.id, tags: ['blocked'] });
-        await api(page, 'POST', `items/solution/${first.id}/status`, { status: 'in-progress' });
+        const project = await add(page, 'project', { name: 'Shop' });
+        const other = await add(page, 'problem', { name: 'Late Emails', projectId: project.id });
+        await add(page, 'solution', { name: 'Send Sooner', problemId: other.id, tags: ['blocked'] });
+        await api(page, 'PATCH', 'item/status', { itemId: first.id, status: 'in-progress' });
         await page.evaluate(() => window.taskStory.emit('items', {}));
         const board = page.locator('app-board');
         const names = board.locator('app-sortable-list .name');
@@ -157,7 +221,7 @@ test.describe('app-board', () => {
 
     test('a new problem starts in the project and with the tags the list is showing', async ({ page }) => {
         await openSignedIn(page, '/problems');
-        await api(page, 'POST', 'items/project', { name: 'Shop' });
+        await add(page, 'project', { name: 'Shop' });
         await page.evaluate(() => { window.taskStory.filter.set(['project:shop', 'bug']); window.taskStory.emit('items', {}); });
         const board = page.locator('app-board');
         await expect(board.getByRole('button', { name: 'Show bug' })).toHaveAttribute('aria-pressed', 'true');
@@ -172,10 +236,10 @@ test.describe('app-board', () => {
     test('stories can be searched, and cannot be edited', async ({ page }) => {
         await openSignedIn(page, '/stories');
         for (const [name, summary] of [['Slow Login', 'Login takes ten seconds.'], ['Late Emails', 'They arrive an hour late.']]) {
-            const problem = await api(page, 'POST', 'items/problem', { name, summary });
-            const solution = await api(page, 'POST', 'items/solution', { name: `${name} fix`, problemId: problem.id, summary: 'Keep tokens for an hour.' });
-            await api(page, 'POST', `items/solution/${solution.id}/status`, { status: 'done' });
-            await api(page, 'POST', 'stories/publish', { problemId: problem.id });
+            const problem = await add(page, 'problem', { name, summary });
+            const solution = await add(page, 'solution', { name: `${name} fix`, problemId: problem.id, summary: 'Keep tokens for an hour.' });
+            await api(page, 'PATCH', 'item/status', { itemId: solution.id, status: 'done' });
+            await api(page, 'POST', 'story/publish', { problemId: problem.id });
         }
         await page.evaluate(() => window.taskStory.emit('items', {}));
         const board = page.locator('app-board');
@@ -306,8 +370,7 @@ test.describe('app-item', () => {
         await page.evaluate(async () => {
             const ts = window.taskStory;
             const s = await ts.session();
-            await ts.api.request('POST', 'profiles', { id: s.profile.id, name: s.profile.name, saveMode: 'auto' });
-            await ts.sessionChanged();
+            await ts.saveProfile({ name: s.profile.name, saveMode: 'auto' });
         });
         const board = page.locator('app-board');
         const list = board.locator('app-sortable-list').first();
@@ -320,6 +383,82 @@ test.describe('app-item', () => {
         await expect(list.getByRole('button', { name: /Add Two Indexes/ })).toBeVisible();
         await item.getByLabel('Solution name').fill('Cache Everything');
         await expect.poll(async () => (await query(page, 'solution')).map(i => i.name)).toEqual(['Add Two Indexes', 'Cache Everything']);
+    });
+
+    test('answers that arrive late never replace what was asked for after them', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        const { first, second } = await addWork(page);
+        const board = page.locator('app-board');
+        const item = board.locator('app-item');
+        const list = board.locator('app-sortable-list').first();
+        await expect(list.getByRole('button')).toHaveCount(2);
+        // Holds the answer about one item until the test lets it go.
+        await page.evaluate(id => {
+            const { api } = window.taskStory;
+            const { request } = api;
+            const released = new Promise(resolve => { window.release = resolve; });
+            window.asked = false;
+            api.request = async (method, path, body) => {
+                const answer = await request(method, path, body);
+                if (path === 'item' && body.itemId === id) {
+                    window.asked = true;
+                    await released;
+                }
+                return answer;
+            };
+        }, first.id);
+        const opened = page.evaluate(([a, b]) => {
+            const el = document.querySelector('app-item');
+            const slow = el.open('solution', a);
+            return el.open('solution', b).then(now => { window.release(); return slow.then(late => [now, late]); });
+        }, [first.id, second.id]);
+        expect(await opened).toEqual([true, false]);
+        await expect(item.getByLabel('Solution name')).toHaveValue('Cache Results');
+    });
+
+    test('an item asked for before the component is ready still opens', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        const { first } = await addWork(page);
+        const opened = await page.evaluate(async id => {
+            // Its connected runs after this, as it does for someone who clicks as soon as the list shows.
+            const el = webui.create('app-item', { id: 'early' });
+            document.querySelector('app-workspace').append(el);
+            return el.open('solution', id);
+        }, first.id);
+        expect(opened).toBe(true);
+        await expect(page.locator('#early').getByLabel('Solution name')).toHaveValue('Add Index');
+    });
+
+    test('two statuses chosen quickly are saved in order, and the last one shows', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        const { first } = await addWork(page);
+        const board = page.locator('app-board');
+        await board.locator('app-sortable-list').first().getByRole('button', { name: /Add Index/ }).click();
+        const item = board.locator('app-item');
+        await expect(item.getByLabel('Solution name')).toHaveValue('Add Index');
+        await page.evaluate(() => {
+            const el = document.querySelector('app-item');
+            el.setStatus('planned');
+            el.setStatus('in-review');
+        });
+        await expect(item.locator('webui-select').first()).toContainText('In Review');
+        expect((await api(page, 'GET', 'item', { itemId: first.id })).status).toBe('in-review');
+    });
+
+    test('text being written is kept when the item can\'t be read again', async ({ page }) => {
+        await openSignedIn(page, '/solutions');
+        await addWork(page);
+        const board = page.locator('app-board');
+        await board.locator('app-sortable-list').first().getByRole('button', { name: /Add Index/ }).click();
+        const item = board.locator('app-item');
+        await item.getByLabel('Solution name').fill('Half written');
+        await page.evaluate(() => {
+            const { ApiError, api } = window.taskStory;
+            api.request = async () => { throw new ApiError(0, 'Could not reach Task Story.'); };
+            window.taskStory.emit('items', {});
+        });
+        await expect(item).toContainText('Could not reach Task Story.');
+        await expect(item.getByLabel('Solution name')).toHaveValue('Half written');
     });
 
     test('deleting a problem says what goes with it', async ({ page }) => {
@@ -353,8 +492,7 @@ test.describe('app-demo-data', () => {
         await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
         await expect(list.getByRole('button', { name: /Carts Are Lost/ })).toHaveCount(0);
         expect(requests.length).toBe(before);
-        // None of it is in this browser's database, nor in its saved session data.
-        expect(await page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).not.toContain('taskstory-poc');
+        // None of it is in the browser's saved data.
         expect(await page.evaluate(() => JSON.stringify(Object.assign({}, sessionStorage, localStorage)))).not.toContain('ts-demo');
         // Reset Demo brings the sample data back.
         await workspace.getByRole('button', { name: 'Reset Demo' }).click();
@@ -364,7 +502,7 @@ test.describe('app-demo-data', () => {
 
     test('the demo and the app keep separate work', async ({ page }) => {
         await openSignedIn(page, '/dashboard');
-        await api(page, 'POST', 'items/problem', { name: 'Real Work' });
+        await add(page, 'problem', { name: 'Real Work' });
         await page.getByRole('link', { name: 'Demo', exact: true }).first().click();
         const list = page.locator('app-dashboard app-board app-sortable-list').first();
         await expect(list.getByRole('button', { name: /Checkout Timeouts/ })).toBeVisible();
@@ -379,7 +517,7 @@ test.describe('app-story-publisher', () => {
     test('shows what shipped and what was dropped, and keeps the dialog open when publishing fails', async ({ page }) => {
         await openSignedIn(page, '/problems');
         const { problem, first, second } = await addWork(page);
-        await api(page, 'POST', `items/solution/${first.id}/status`, { status: 'done' });
+        await api(page, 'PATCH', 'item/status', { itemId: first.id, status: 'done' });
         await page.evaluate(id => {
             const publisher = document.createElement('app-story-publisher');
             publisher.setAttribute('problem-id', id);
@@ -390,7 +528,7 @@ test.describe('app-story-publisher', () => {
         // One proposal is still open.
         await expect(page.evaluate(() => document.querySelector('app-story-publisher').publish())).resolves.toBe(false);
         await expect(publisher).toContainText('Finish or cancel every solution and task');
-        await api(page, 'POST', `items/solution/${second.id}/status`, { status: 'cancelled' });
+        await api(page, 'PATCH', 'item/status', { itemId: second.id, status: 'cancelled' });
         // publish() saves the story, and resolves once it has, so it is called once and awaited.
         await expect(page.evaluate(() => document.querySelector('app-story-publisher').publish())).resolves.toBe(true);
         const stories = await query(page, 'story');
@@ -401,81 +539,92 @@ test.describe('app-story-publisher', () => {
     });
 });
 
+// Puts the person signed in on the Team plan, with a team called Core and a seat that Karina has taken.
+const joinTeam = page => page.evaluate(async () => {
+    const { server, me } = window;
+    server.setPlan(me, 'team');
+    const mine = server.as(me);
+    mine.call('POST', 'subscription/name', { name: 'Core' });
+    mine.call('POST', 'subscription/seat/create', { name: 'Karina', email: 'karina@example.com' });
+    const karina = server.as(server.addUser({ name: 'Karina', email: 'karina@example.com' }));
+    karina.call('GET', 'session');
+    karina.call('POST', 'profile', { name: 'Karina', saveMode: 'explicit' });
+    await window.taskStory.sessionChanged();
+});
+
 test.describe('app-account', () => {
-    test('saves the profile email, adds a profile, and lists teams from subscriptions', async ({ page }) => {
+    test('saves the name and how changes are saved', async ({ page }) => {
         await openSignedIn(page, '/account');
         const account = page.locator('app-account');
+        await expect(account).toContainText('Your owner tag is person:erik.');
         await expect(account).toContainText('You are not on a team yet.');
-        await account.getByLabel('Email', { exact: true }).fill('erik@example.com');
-        await account.getByRole('button', { name: 'Save Profile' }).click();
-        await expect(account).toContainText('Erik (person:erik) erik@example.com');
-        await account.getByLabel('New profile name').fill('Karina');
-        await account.getByLabel('New profile email').fill('karina@example.com');
-        await account.getByRole('button', { name: 'Add Profile' }).click();
-        await expect(account).toContainText('Karina (person:karina) karina@example.com');
-        await page.evaluate(async () => {
-            const ts = window.taskStory;
-            await ts.api.request('POST', 'subscription/change', { plan: 'team', name: 'Core' });
-            await ts.api.request('POST', 'billing/pay');
-            await ts.api.request('POST', 'subscription/seats', { name: 'Karina', email: 'karina@example.com' });
-            await ts.sessionChanged();
-        });
+        await account.getByLabel('Display name').fill('Erik G');
+        await account.getByRole('button', { name: 'Save Name' }).click();
+        await expect(account).toContainText('Your owner tag is person:erikg.');
+        await expect(page.locator('app-workspace')).toContainText('Signed in as Erik G');
+        await account.getByRole('radio', { name: 'Save automatically' }).click();
+        await expect.poll(async () => (await api(page, 'GET', 'session')).profile).toEqual({ name: 'Erik G', saveMode: 'auto', ownerTag: 'person:erikg' });
+    });
+
+    test('lists your teams and switches between them', async ({ page }) => {
+        await openSignedIn(page, '/account');
+        await joinTeam(page);
+        const account = page.locator('app-account');
         await expect(account).toContainText('You own this team · 2 members');
         await account.getByLabel('Current team').selectOption({ label: 'Core' });
         await expect(page.locator('app-workspace')).toContainText('Team: Core');
-        await account.getByRole('button', { name: 'Switch to Karina' }).click();
-        await expect(page.locator('app-workspace')).toContainText('Signed in as Karina');
-        await expect(account).toContainText('Owner: Erik · 2 members');
+        await page.evaluate(() => { window.server.setPlan(window.me, ''); return window.taskStory.sessionChanged(); });
+        await expect(page.locator('app-workspace')).toContainText('subscription not active, read only');
+        await expect(account).toContainText('items are read only');
     });
 });
 
 test.describe('app-plans', () => {
-    test('lists the plans for guests on the pricing page', async ({ page }) => {
+    test('lists the plans for guests on the pricing page, and only the free one can be started', async ({ page }) => {
         await openPage(page, '/pricing');
         const plans = page.locator('app-plans');
         await expect(plans.locator('article')).toHaveCount(3);
-        const team = await page.evaluate(() => window.taskStory.plans.find(p => p.key === 'team'));
+        const team = (await api(page, 'GET', 'plans')).find(p => p.key === 'team');
         await expect(plans).toContainText('Single Developer');
         await expect(plans).toContainText(`$${team.monthlyChargePerUser.toFixed(2)} per user each month`);
-        await expect(plans.getByRole('button')).toHaveCount(0);
-        // Each plan links to My Subscription with that plan chosen, and the Team plan is marked for teams.
-        await expect(plans.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/account/subscription?plan=');
-        await expect(plans.getByRole('link', { name: 'Start a team' })).toHaveAttribute('href', '/account/subscription?plan=team');
+        await expect(plans.getByRole('link')).toHaveCount(1);
+        await expect(plans.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/dashboard');
         await expect(plans.locator('article[data-plan="team"]')).toContainText('For teams');
-        await expect(plans).not.toContainText('Status');
-    });
-
-    test('a plan chosen on the pricing page is selected in My Subscription', async ({ page }) => {
-        await openSignedIn(page, '/account/subscription?plan=team');
-        const sub = page.locator('app-subscription');
-        await expect(sub).toContainText('You have selected the Team plan.');
-        await expect(sub.getByRole('button', { name: 'Purchase Team' })).toBeVisible();
+        await expect(plans.locator('article[data-plan="team"]')).toContainText('Not for sale yet');
     });
 });
 
 test.describe('app-subscription', () => {
-    test('buys a Team plan, pays the simulated invoice, and adds a seat', async ({ page }) => {
+    test('the free plan has no team or seats', async ({ page }) => {
         await openSignedIn(page, '/account/subscription');
         const sub = page.locator('app-subscription');
         await expect(sub).toContainText('You are on the free Single Developer plan.');
-        await sub.locator('app-plans').getByRole('button', { name: 'Select Team' }).click();
-        await expect(sub).toContainText('You have selected the Team plan. Confirming this change will send you an invoice');
-        await sub.getByRole('button', { name: 'Purchase Team' }).click();
-        await expect(sub.locator('webui-alert[variant="danger"]')).toContainText('Please enter a name for your subscription');
+        await expect(sub).toContainText('Paid plans are not for sale yet.');
+        await expect(sub.locator('app-plans article[data-plan=""]')).toContainText('Your current plan');
+        await expect(sub.getByRole('button')).toHaveCount(0);
+    });
+
+    test('a Team plan names its team, then adds and removes seats by email', async ({ page }) => {
+        await openSignedIn(page, '/account/subscription');
+        await page.evaluate(() => { window.server.setPlan(window.me, 'team', '2099-01-31T12:00:00Z'); return window.taskStory.sessionChanged(); });
+        const sub = page.locator('app-subscription');
+        await expect(sub).toContainText('You are on the Team plan. It is on until');
+        await expect(sub).toContainText('Name it to start adding seats.');
+        await expect(sub.getByLabel('Seat name')).toHaveCount(0);
         await sub.getByLabel('Company | Team').fill('Core');
-        await sub.getByRole('button', { name: 'Purchase Team' }).click();
-        await expect(sub).toContainText('You are subscribed to the Team plan, which is pending payment.');
-        await sub.getByRole('button', { name: 'Pay Invoice' }).click();
-        await expect(sub).toContainText('set to renew automatically');
-        await expect(sub).toContainText('Based on your current seat usage of');
+        await sub.getByRole('button', { name: 'Save Name' }).click();
+        const seats = sub.getByRole('list', { name: 'Seats' });
+        await expect(seats).toContainText('Erik');
+        await sub.getByRole('button', { name: 'Add Seat' }).click();
+        await expect(sub.locator('webui-alert[variant="danger"]')).toContainText('Please enter a name of at most 50 characters for this seat.');
         await sub.getByLabel('Seat name').fill('Karina');
         await sub.getByLabel('Seat email').fill('karina@example.com');
         await sub.getByRole('button', { name: 'Add Seat' }).click();
-        await expect(sub.getByRole('list', { name: 'Seats' })).toContainText('karina@example.com');
+        await expect(seats).toContainText('Karina');
+        // Only a masked address ever comes back.
+        await expect(seats).not.toContainText('karina@example.com');
         await sub.getByRole('button', { name: 'Remove Karina from your seats' }).click();
-        await expect(sub.getByRole('list', { name: 'Seats' })).not.toContainText('karina@example.com');
-        await sub.locator('app-plans').getByRole('button', { name: 'Select Single Developer', exact: true }).click();
-        await expect(sub).toContainText('Warning: moving from a Team plan to a Single Developer plan deletes');
-        await expect(sub.getByRole('button', { name: 'Downgrade to Single Developer' })).toBeVisible();
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(seats).not.toContainText('Karina');
     });
 });

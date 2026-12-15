@@ -21,7 +21,7 @@
             const ts = window.taskStory;
             t.status('Loading the story...');
             try {
-                const { story } = await t._api.request('POST', 'stories/preview', { problemId: t.getAttribute('problem-id') });
+                const { story } = await t._api.request('GET', 'story/preview', { problemId: t.getAttribute('problem-id') });
                 t._story = story;
                 t.render();
             } catch (ex) {
@@ -65,7 +65,7 @@
             if (!t._story || t._publishing) return false;
             t._publishing = true;
             try {
-                const result = await t._api.request('POST', 'stories/publish', { problemId: t.getAttribute('problem-id') });
+                const result = await t._api.request('POST', 'story/publish', { problemId: t.getAttribute('problem-id') });
                 webui.alert(webui.escapeHtml(`Published the story ${result.story.name}.`), 'success');
                 t.published = result.story;
                 ts.emit('items', {});

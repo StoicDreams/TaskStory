@@ -4,18 +4,18 @@
 
 <app-plans></app-plans>
 
-<webui-quote theme="warning" class="pa-3 mt-3">Task Story is in development, so these plans and prices are not final. Plans and pricing may change without notice.</webui-quote>
+<webui-quote theme="warning" class="pa-3 mt-3">Task Story is in development, so paid plans are not for sale yet, and these plans and prices are not final. Plans and pricing may change without notice.</webui-quote>
 
 ## Questions
 
 ### What counts as a seat?
 
-In Team plans, seats are charged based on active usage per month. Users are considered active if they use Task Story while signed in at least once during the billing cycle.
+In Team plans, only the seats used in a month are charged. A seat is used when its person opens Task Story while signed in at least once that month.
 
 ### What happens when I reach a free plan limit?
 
-Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some or change plans in My Subscription.
+Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some. Paid plans have higher limits or none, once they are for sale.
 
 ### What is story retention?
 
-Stories older than your plan's story retention are deleted automatically.
+Your plan shows the stories published within its story retention. Older ones are hidden, and a plan that keeps stories longer shows them again. A story is deleted once it is older than any plan keeps.

@@ -28,7 +28,7 @@ test('screenshots for the public pages', async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
     await page.clock.setFixedTime(new Date('2026-11-02T15:00:00Z'));
     await page.setViewportSize({ width: 1280, height: 800 });
-    // Adds the sample data too. The home page's own screenshot takes this picture again for itself (pages.setup.mjs),
+    // The home page's own screenshot takes this picture again for itself (pages.setup.mjs),
     // so it never depends on whether this file has been written yet.
     await test.step('dashboard', async () => {
         writeFileSync(join(OUT, 'dashboard.png'), await dashboardPicture(page));
