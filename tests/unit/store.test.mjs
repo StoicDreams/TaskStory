@@ -14,9 +14,9 @@ test.describe('app-store', () => {
         await store(page);
         const result = await page.evaluate(() => {
             const t = window.taskStory.tags;
-            return [t.fromName('Add Content', 'solution:'), t.fromName('Home -- Content!!', 'problem:'), t.filterName('Bug'), t.fromName('   ', 'problem:'), t.theme('problem:x'), t.theme('blocked')];
+            return [t.fromName('Add Content', 'solution:'), t.fromName('Home -- Content!!', 'problem:'), t.filterName('Bug'), t.fromName('   ', 'problem:'), t.fromName('...', 'problem:'), t.theme('problem:x'), t.theme('blocked')];
         });
-        expect(result).toEqual(['solution:addcontent', 'problem:home-content', 'bug', '', 'secondary', 'danger']);
+        expect(result).toEqual(['solution:addcontent', 'problem:home-content', 'bug', '', '', 'secondary', 'danger']);
     });
 
     test('items need a name, get their own tag and an owner, and only the owner can change problems', async ({ page }) => {
@@ -195,6 +195,53 @@ test.describe('app-store', () => {
         expect(result).toEqual({ tasks: 0, direct: 'error 404: Task not found.', mentions: false, othersLeft: 1, erik: ['Secret'] });
     });
 
+    test('the tasks of someone who left the team stop holding up its stories, and tasks in a team never count toward a personal limit', async ({ page }) => {
+        await store(page);
+        const result = await page.evaluate(async () => {
+            const ts = window.taskStory;
+            const api = (m, p, b) => ts.api.request(m, p, b).catch(ex => `error ${ex.status}: ${ex.message}`);
+            const out = {};
+            const alex = await api('POST', 'profiles', { name: 'Alex' });
+            const sam = await api('POST', 'profiles', { name: 'Sam', email: 'sam@example.com' });
+            await api('POST', 'subscription/change', { plan: 'team', name: 'Core' });
+            await api('POST', 'billing/pay');
+            await api('POST', 'subscription/seats', { name: 'Sam', email: 'sam@example.com' });
+            const teamId = (await api('GET', 'teams'))[0].id;
+            await api('POST', 'session', { teamId });
+            const problem = await api('POST', 'items/problem', { name: 'Shared' });
+            const solution = await api('POST', 'items/solution', { name: 'Idea', problemId: problem.id });
+            await api('POST', 'session', { profileId: sam.id, teamId });
+            await api('POST', 'items/task', { name: 'Never finished', solutionId: solution.id });
+            await api('POST', 'session', { profileId: alex.id });
+            await api('POST', `items/solution/${solution.id}/status`, { status: 'done' });
+            out.before = (await api('GET', `items/problem/${problem.id}`)).story;
+            await api('DELETE', 'subscription/seats/sam%40example.com');
+            out.after = (await api('GET', `items/problem/${problem.id}`)).story;
+            out.published = (await api('POST', 'stories/publish', { problemId: problem.id })).story?.name;
+            // Tasks in the team, then Sam's own at a limit of one.
+            await api('POST', 'subscription/seats', { name: 'Sam', email: 'sam@example.com' });
+            const next = await api('POST', 'items/problem', { name: 'Next' });
+            const plan = await api('POST', 'items/solution', { name: 'Plan', problemId: next.id });
+            await api('POST', 'session', { profileId: sam.id, teamId });
+            await api('POST', 'items/task', { name: 'For the team', solutionId: plan.id });
+            // Sam is still in the team, and their task there doesn't count toward their personal limit.
+            ts.plans[0].tasksPerUser = 1;
+            out.team = (await api('POST', 'items/task', { name: 'Another for the team', solutionId: plan.id })).name;
+            await api('POST', 'session', { profileId: sam.id, teamId: '' });
+            const own = await api('POST', 'items/problem', { name: 'Own' });
+            const ownPlan = await api('POST', 'items/solution', { name: 'Own plan', problemId: own.id });
+            out.first = (await api('POST', 'items/task', { name: 'First', solutionId: ownPlan.id })).name;
+            out.second = await api('POST', 'items/task', { name: 'Second', solutionId: ownPlan.id });
+            return out;
+        });
+        expect(result.before).toMatchObject({ ready: false, othersLeft: 1 });
+        expect(result.after).toMatchObject({ ready: true, othersLeft: 0 });
+        expect(result.published).toBe('Shared');
+        expect(result.first).toBe('First');
+        expect(result.team).toBe('Another for the team');
+        expect(result.second).toMatch(/^error 403: Your Single Developer plan allows 1 tasks\./);
+    });
+
     test('queries return items with every tag and any chosen status, in order, and sorting a filtered list keeps the rest in place', async ({ page }) => {
         await store(page);
         const result = await page.evaluate(async () => {
@@ -312,6 +359,8 @@ test.describe('app-store subscriptions', () => {
             await api('POST', 'session', { profileId: erik.id });
             out.seats = (await api('GET', 'subscription/seats')).map(s => [s.name, s.isActive, s.isRemoveable]);
             out.currentSeats = (await api('GET', 'subscription')).currentSeats;
+            await api('DELETE', 'subscription/seats/karina%40example.com');
+            out.seatsAfterRemoval = (await api('GET', 'subscription')).currentSeats;
             await api('POST', 'billing/renewal', { enabled: false });
             out.expired = await api('POST', 'billing/end-period');
             out.expiredSave = await api('POST', 'items/project', { name: 'Beta', tags: [] });
@@ -332,6 +381,8 @@ test.describe('app-store subscriptions', () => {
         expect(result.karinaSees).toEqual(['Alpha']);
         expect(result.seats).toEqual([['Erik', true, false], ['Karina', true, true]]);
         expect(result.currentSeats).toBe(2);
+        // Karina's seat was used this billing cycle, so it is still billed.
+        expect(result.seatsAfterRemoval).toBe(2);
         expect(Date.parse(result.expired.currentExpiration)).toBeLessThan(Date.now());
         expect(result.expiredSave).toMatch(/^error 403: The Core subscription is not active/);
         expect(result.teamsAfter).toEqual([]);

@@ -151,7 +151,8 @@
         },
         fromName(name, prefix) {
             const tag = tags.filterName(name);
-            if (!tag) return '';
+            // Marks a tag can hold, such as the dots in "...", are not enough to name something.
+            if (!/[\p{L}\p{N}]/u.test(tag)) return '';
             return tags.filterName(`${prefix || ''}${tag}`);
         },
         prefixOf(tag) {
@@ -356,10 +357,17 @@
         function periodStart(sub) {
             return sub.currentExpiration ? Date.parse(sub.currentExpiration) - PERIOD_DAYS * DAY : 0;
         }
+        // The ids of the profiles that used a seat this billing cycle, those whose seat was removed since included. This is
+        // what a Team plan is billed for.
+        function seatsUsed(sub) {
+            const start = periodStart(sub);
+            if (!(start > 0)) return [];
+            return Object.entries(sub.activity || {}).filter(([, at]) => Date.parse(at) >= start).map(([id]) => id);
+        }
         function seatsOf(sub, profiles) {
             const owner = profiles.find(p => p.id === sub.ownerId);
-            const start = periodStart(sub);
-            const active = profile => !!profile && !!sub.activity && Date.parse(sub.activity[profile.id] || 0) >= start && start > 0;
+            const used = new Set(seatsUsed(sub));
+            const active = profile => !!profile && used.has(profile.id);
             const ownerSeat = { name: owner ? owner.name : 'Owner', email: owner ? owner.email || '' : '', isRemoveable: false, isActive: active(owner) };
             return [ownerSeat].concat((sub.seats || []).map(seat => {
                 const profile = profiles.find(p => p.email && lower(p.email) === lower(seat.email));
@@ -372,7 +380,7 @@
                 id: sub.id, name: sub.name || '', isActive: !!sub.isActive, subscriptionId: sub.subscriptionId || '',
                 currentKey: sub.currentKey || '', currentExpiration: sub.currentExpiration || '', renewalEnabled: !!sub.renewalEnabled, currentSeats: 0,
             };
-            if (isTeamPlan(planByKey(sub.currentKey))) status.currentSeats = seatsOf(sub, profiles).filter(s => s.isActive).length;
+            if (isTeamPlan(planByKey(sub.currentKey))) status.currentSeats = seatsUsed(sub).length;
             return status;
         }
         function teamOf(sub, profiles) {
@@ -464,6 +472,8 @@
             return {
                 session, byId, profiles,
                 isMine: task => task.scope === `profile:${session.profile.id}`,
+                // Whether a task's owner is still here. No one can finish the tasks of someone who left the team.
+                isHere: task => !session.team || session.team.members.some(id => task.scope === `profile:${id}`),
                 of: type => all.filter(i => i.type === type).sort(order),
                 children: id => all.filter(i => i.parentId === id).sort(order),
             };
@@ -490,7 +500,7 @@
         // What is left before a problem can be published as a story.
         function storyState(problem, ctx) {
             const solutions = ctx.children(problem.id);
-            const tasks = solutions.flatMap(s => ctx.children(s.id)).filter(i => !isFinished(i.status));
+            const tasks = solutions.flatMap(s => ctx.children(s.id)).filter(i => !isFinished(i.status) && ctx.isHere(i));
             const left = solutions.filter(i => !isFinished(i.status)).concat(tasks.filter(ctx.isMine)).map(i => brief(i, ctx));
             const othersLeft = tasks.filter(i => !ctx.isMine(i)).length;
             return { ready: solutions.length > 0 && !left.length && !othersLeft, solutions: solutions.length, left, othersLeft };
@@ -541,12 +551,11 @@
         async function checkLimits(type, parent, ctx) {
             const { session } = ctx;
             if (type === 'task') {
-                // Tasks are private, so the better of your own plan and the current team's plan applies.
-                const own = planInEffect(await subscriptionOf(session.profile.id)) || plans[0];
-                const team = session.team ? (await scopePlan(session)).plan : null;
-                const limit = [own, team].filter(Boolean).some(p => !p.tasksPerUser) ? 0 : Math.max(own.tasksPerUser, team ? team.tasksPerUser : 0);
-                if (over(limit, (await db.byScope(scopeFor(type, session), type)).length)) {
-                    fail(403, `Your plan allows ${limit} tasks. Change plans in My Subscription for more.`);
+                // Each space has its own count under its own plan, so tasks in a team never use up your free personal ones.
+                const { plan, label } = await scopePlan(session);
+                const mine = (await db.byScope(scopeFor(type, session), type)).filter(i => i.space === session.scope);
+                if (plan && over(plan.tasksPerUser, mine.length)) {
+                    fail(403, `${label} allows ${plan.tasksPerUser} tasks${session.team ? ' per person' : ''}. Change plans in My Subscription for more.`);
                 }
                 return;
             }
@@ -600,7 +609,7 @@
             ['GET', /^profiles$/, async () => (await db.all('profiles')).sort((a, b) => a.name.localeCompare(b.name))],
             ['POST', /^profiles$/, async (m, body) => {
                 const name = `${body.name || ''}`.trim().substring(0, NAME_MAX);
-                if (!tags.filterName(name)) fail(400, 'Enter a display name with at least one letter or digit.');
+                if (!tags.fromName(name, 'person:')) fail(400, 'Enter a display name with at least one letter or digit.');
                 const profiles = await db.all('profiles');
                 const tag = tags.fromName(name, 'person:');
                 if (profiles.some(p => p.id !== body.id && tags.fromName(p.name, 'person:') === tag)) fail(409, `Another profile already uses the tag ${tag}.`);
@@ -616,7 +625,10 @@
                 if (body.saveMode === 'auto' || body.saveMode === 'explicit') profile.saveMode = body.saveMode;
                 if (body.currentTeamId !== undefined) profile.currentTeamId = body.currentTeamId || '';
                 await db.put('profiles', profile);
-                if (!existing && !(await getSession()).profile) await db.put('meta', { key: 'session', profileId: profile.id });
+                if (!existing && !(await getSession()).profile) {
+                    await db.put('meta', { key: 'session', profileId: profile.id });
+                    await recordActivity(profile);
+                }
                 return profile;
             }],
             ['DELETE', /^profiles\/([\w-]+)$/, async (m) => {
