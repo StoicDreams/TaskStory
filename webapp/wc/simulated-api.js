@@ -2,9 +2,10 @@
  * localhost, which MyFi does not answer. Nothing it holds is sent or saved.
  * It takes the same paths and fields as the real endpoints, and answers the same way, so keep it in step with their SQL
  * functions (api_*_taskstory_* in the Databases repo).
- * Defines window.taskStorySimulated.createServer(), which answers { addUser, setPlan, as }: addUser({ name, email }) makes
- * an account and answers its id, setPlan(id, key, expires) grants it a plan, and as(id).request(method, path, body) sends a
- * request while signed in to it.
+ * Defines window.taskStorySimulated.createServer(), which answers { addUser, setPlan, sellPlans, pay, as }:
+ * addUser({ name, email }) makes an account and answers its id, setPlan(id, key, expires) grants it a plan, and
+ * as(id).request(method, path, body) sends a request while signed in to it. Plans are for sale after sellPlans(), and
+ * pay(checkoutId) is Paddle saying that a checkout was paid. No money is ever involved.
  */
 "use strict"
 {
@@ -13,15 +14,15 @@
     // The plans as taskstory.Plans has them. 0 means no limit.
     const plans = [
         {
-            key: '', name: 'Single Developer', description: 'For one developer trying Task Story.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 0,
+            key: '', name: 'Single Developer', description: 'For one developer trying Task Story.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 0, yearlyCharge: 0, yearlyChargePerUser: 0,
             teamSize: 1, projects: 3, problems: 50, solutionsPerProblem: 5, tasksPerUser: 50, storyRetentionDays: 90,
         },
         {
-            key: 'solo-pro', name: 'Single Developer Pro', description: 'For one developer, with no item limits.', status: 'Preview', monthlyCharge: 2.99, monthlyChargePerUser: 0,
+            key: 'solo-pro', name: 'Single Developer Pro', description: 'For one developer, with no item limits.', status: 'Preview', monthlyCharge: 2.99, monthlyChargePerUser: 0, yearlyCharge: 29.9, yearlyChargePerUser: 0,
             teamSize: 1, projects: 0, problems: 0, solutionsPerProblem: 0, tasksPerUser: 0, storyRetentionDays: 365,
         },
         {
-            key: 'team', name: 'Team', description: 'For teams sharing projects, problems, and stories. Billed for each seat used in the month.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 4.99,
+            key: 'team', name: 'Team', description: 'For teams sharing projects, problems, and stories. Monthly plans are billed for each seat used, and yearly plans for each seat in the plan.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 4.99, yearlyCharge: 0, yearlyChargePerUser: 49.9,
             teamSize: 0, projects: 0, problems: 0, solutionsPerProblem: 0, tasksPerUser: 0, storyRetentionDays: 365,
         },
     ];
@@ -42,6 +43,8 @@
         const seatUse = new Set();
         let items = [];
         let nextUser = 1;
+        let isSelling = false;
+        const checkouts = new Map();
 
         // Plans and spaces ------------------------------------------------------------
         function planOf(userId) {
@@ -113,6 +116,45 @@
                 renewalEnabled: !!plan.key && !expires, currentSeats: isTeamPlan(plan) && space ? usedThisMonth(space).length : 0,
             };
         }
+        // Billing, as the subscription schema and api_billing answer. Amounts are in cents.
+        const TRIAL_DAYS = 30;
+        const inDays = days => new Date(Date.now() + days * DAY).toISOString();
+        const daysOf = interval => interval === 'year' ? 365 : 30;
+        function seatsToBill(userId, interval) {
+            const space = ownSpace(userId, true);
+            if (!space) return 1;
+            return Math.max(1, interval === 'year' ? 1 + seats.filter(s => s.spaceId === space.id).length : usedThisMonth(space).length);
+        }
+        function priced(userId, key, interval) {
+            const plan = plans.find(p => p.key && p.key === key);
+            if (!plan || !['month', 'year'].includes(interval)) fail(400, 'Please choose one of the plans.');
+            const quantity = isTeamPlan(plan) ? seatsToBill(userId, interval) : 1;
+            const each = interval === 'year' ? plan.yearlyCharge + plan.yearlyChargePerUser : plan.monthlyCharge + plan.monthlyChargePerUser;
+            return { quantity, total: Math.round(each * 100) * quantity };
+        }
+        function billingView(userId) {
+            const { sub, hadTrial } = users.get(userId);
+            const isTeam = sub && isTeamPlan(plans.find(p => p.key === sub.plan));
+            return {
+                canBuy: isSelling, environment: 'sandbox', clientToken: isSelling ? 'test_simulated' : '', trialDays: hadTrial ? 0 : TRIAL_DAYS,
+                subscription: sub ? {
+                    subscriptionId: 'sub_simulated', plan: sub.plan, interval: sub.interval, status: sub.status,
+                    trialEndsAt: sub.status === 'trialing' ? sub.nextAt : null, renewsAt: sub.isEnding ? null : sub.nextAt, endsAt: sub.isEnding ? sub.nextAt : null,
+                    paidSeats: isTeam ? sub.quantity : 0, nextSeats: isTeam ? seatsToBill(userId, sub.interval) : 0,
+                } : null,
+            };
+        }
+        const subscribed = userId => users.get(userId).sub || fail(409, 'You have no paid plan.');
+        // What changing plans does, and costs.
+        function planChange(userId, { plan, interval }) {
+            const sub = subscribed(userId);
+            if (sub.isEnding) fail(409, 'Your plan is set to end. Keep it before changing to another.');
+            const { quantity, total } = priced(userId, plan, interval);
+            if (sub.plan === plan && sub.interval === interval) fail(409, 'You are already on that plan.');
+            const isTrial = sub.status === 'trialing';
+            const isNow = !isTrial && (interval !== sub.interval || total > priced(userId, sub.plan, sub.interval).total);
+            return { quantity, total, dueNow: isNow ? total : 0, nextAt: isNow && interval !== sub.interval ? inDays(daysOf(interval)) : sub.nextAt };
+        }
         function seatList(space) {
             if (!space) return [];
             const used = usedThisMonth(space);
@@ -149,8 +191,14 @@
             const out = Object.assign({}, item.fields, { id: item.id, type: item.type, name: item.name, tags: tagsOf(item), created: item.created, updated: item.updated });
             if (item.type === 'story') return Object.assign(out, { publishedOwner: item.publishedBy });
             out.owner = item.type === 'task' ? '' : personTag(item.userId);
+            out.createdBy = item.type === 'task' ? '' : personTag(item.createdBy);
             out.canEdit = item.type === 'project' || item.userId === userId;
             if (item.status) out.status = item.status;
+            if (types[item.type].ownerOnly) {
+                out.ownerHistory = item.ownerChanges.slice().reverse().map(c => ({ owner: personTag(c.to), from: personTag(c.from), action: c.action, changed: c.changed }));
+                // Who the owner can give it back to: whoever they took it from, or who gave it to them.
+                out.returnTo = item.userId === userId ? personTag(returnTo(item)) : '';
+            }
             if (item.type === 'project') return Object.assign(out, { problems: briefs(inOrder(items.filter(i => i.projectId === item.id))) });
             if (item.type === 'problem') {
                 return Object.assign(out, { projectId: item.projectId, project: brief(byId(item.projectId)), solutions: briefs(children(item.id)), story: storyState(item, userId) });
@@ -162,6 +210,17 @@
                 return Object.assign(out, { problem: brief(parent), canChoose: parent.userId === userId, tasks: briefs(children(item.id).filter(i => i.userId === userId)), story: storyState(parent, userId) });
             }
             return Object.assign(out, { solution: brief(parent), problem: brief(byId(parent.parentId)) });
+        }
+
+        // The owner before the last change, while they still have a profile and can use the item's space.
+        function returnTo(item) {
+            const last = item.ownerChanges[item.ownerChanges.length - 1];
+            if (!last || !last.from || last.from === item.userId || !users.get(last.from)?.profile || !canUse(last.from, spaceOf(item))) return null;
+            return last.from;
+        }
+        function changeOwner(item, from, to, action) {
+            item.userId = to;
+            item.ownerChanges.push({ from, to, action, changed: now() });
         }
 
         // Finding, checking, and adding items ---------------------------------------------
@@ -217,7 +276,8 @@
         function insert(values) {
             const { spaceId, type } = values;
             const last = items.filter(i => i.spaceId === spaceId && i.type === type).reduce((most, i) => Math.max(most, i.sortOrder), 0);
-            const item = Object.assign({ id: webui.uuid(), parentId: '', projectId: '', status: '', publishedBy: '', created: now(), updated: now(), sortOrder: last + 1 }, values);
+            const item = Object.assign({ id: webui.uuid(), parentId: '', projectId: '', status: '', publishedBy: '', created: now(), updated: now(), sortOrder: last + 1, ownerChanges: [] }, values);
+            if (!('createdBy' in values)) item.createdBy = item.userId;
             items.push(item);
             return item;
         }
@@ -270,7 +330,7 @@
         // The endpoints: the fields each one needs, and what it does with them for the account asking.
         const itemFields = ['name', 'tags', 'fields'];
         const routes = {
-            'GET plans': [[], () => plans],
+            'GET plans': [[], () => plans.map(plan => ({ ...plan, forSale: isSelling && !!plan.key }))],
             'GET session': [[], me => {
                 claimSeats(me);
                 useSeats(me);
@@ -327,6 +387,60 @@
                 const profile = users.get(seat.userId)?.profile;
                 if (profile?.teamId === space.id) profile.teamId = '';
                 return seatList(space);
+            }],
+
+            'GET billing': [[], me => billingView(me)],
+            'POST billing/checkout': [['plan', 'interval'], (me, { plan, interval }) => {
+                if (!isSelling) fail(403, 'Paid plans are not for sale yet.');
+                if (users.get(me).sub) fail(409, 'You already have a plan. Change it instead.');
+                const { quantity } = priced(me, plan, interval);
+                const id = webui.uuid();
+                checkouts.set(id, { me, plan, interval, quantity });
+                return { priceId: `pri_${plan}_${interval}`, quantity, trialDays: users.get(me).hadTrial ? 0 : TRIAL_DAYS, customData: { myfi_checkout: id }, customerId: '' };
+            }],
+            'POST billing/change/preview': [['plan', 'interval'], (me, body) => {
+                const { quantity, total, dueNow, nextAt } = planChange(me, body);
+                return { currency: 'USD', dueNow: `${dueNow}`, nextTotal: `${total}`, nextAt, seats: quantity };
+            }],
+            'POST billing/change': [['plan', 'interval'], (me, body) => {
+                const { quantity, nextAt } = planChange(me, body);
+                const user = users.get(me);
+                Object.assign(user.sub, { plan: body.plan, interval: body.interval, quantity, nextAt });
+                user.plan = { key: body.plan, expires: '' };
+                return { done: true };
+            }],
+            'POST billing/cancel/preview': [[], me => {
+                const sub = subscribed(me);
+                const isTrial = sub.status === 'trialing';
+                const left = Math.max(0, (Date.parse(sub.nextAt) - Date.now()) / (daysOf(sub.interval) * DAY));
+                return { isTrial, endsAt: sub.nextAt, refund: `${isTrial ? 0 : Math.floor(priced(me, sub.plan, sub.interval).total * left)}`, currency: 'USD' };
+            }],
+            'POST billing/cancel': [['when'], (me, { when }) => {
+                const user = users.get(me);
+                const sub = subscribed(me);
+                if (!['now', 'end'].includes(when)) fail(400, 'Choose when your plan ends.');
+                if (when === 'end') {
+                    sub.isEnding = true;
+                    user.plan.expires = sub.nextAt;
+                } else {
+                    Object.assign(user, { sub: null, plan: { key: '', expires: '' } });
+                }
+                return { done: true };
+            }],
+            'POST billing/keep': [[], me => {
+                const sub = subscribed(me);
+                if (!sub.isEnding) fail(409, 'Your plan is not set to end.');
+                sub.isEnding = false;
+                users.get(me).plan.expires = '';
+                return { done: true };
+            }],
+            'POST billing/card': [[], me => {
+                subscribed(me);
+                return { transactionId: 'txn_simulated' };
+            }],
+            'POST billing/portal': [[], me => {
+                subscribed(me);
+                return { url: '/account/subscription' };
             }],
 
             'GET tags': [[], me => Array.from(new Set(visible(me, currentSpace(me)).flatMap(tagsOf))).sort()],
@@ -397,7 +511,18 @@
                 const item = requireItem(me, itemId);
                 if (!types[item.type].ownerOnly) fail(400, 'Only problems and solutions have an owner to change.');
                 requireActive(spaceOf(item));
-                return view(Object.assign(item, { userId: me }), me);
+                if (item.userId !== me) changeOwner(item, item.userId, me, 'took');
+                return view(item, me);
+            }],
+            // Gives a problem or solution back to whoever owned it before.
+            'POST item/return': [['itemId'], (me, { itemId }) => {
+                const item = requireItem(me, itemId);
+                if (!types[item.type].ownerOnly) fail(400, 'Only problems and solutions have an owner to change.');
+                if (item.userId !== me) fail(403, `Only the owner can return this ${item.type}.`);
+                requireActive(spaceOf(item));
+                const to = returnTo(item) || fail(409, `There is no one to return this ${item.type} to. Nobody else owned it before you, or they have left this team.`);
+                changeOwner(item, me, to, 'returned');
+                return view(item, me);
             }],
             // Chooses the solution to build: it is planned, and the problem's other proposals are cancelled.
             'POST solution/choose': [['solutionId'], (me, { solutionId }) => {
@@ -438,10 +563,18 @@
         return {
             addUser({ name, email }) {
                 const id = nextUser++;
-                users.set(id, { name, email, profile: null, plan: { key: '', expires: '' } });
+                users.set(id, { name, email, profile: null, plan: { key: '', expires: '' }, sub: null, hadTrial: false });
                 return id;
             },
             setPlan(userId, key, expires = '') { users.get(userId).plan = { key, expires }; },
+            sellPlans() { isSelling = true; },
+            pay(checkoutId) {
+                const { me, plan, interval, quantity } = checkouts.get(checkoutId);
+                const user = users.get(me);
+                const isTrial = !user.hadTrial;
+                user.sub = { plan, interval, quantity, status: isTrial ? 'trialing' : 'active', nextAt: inDays(isTrial ? TRIAL_DAYS : daysOf(interval)), isEnding: false };
+                Object.assign(user, { hadTrial: true, plan: { key: plan, expires: '' } });
+            },
             as(userId) {
                 return {
                     call: (method, path, body) => call(userId, method, path, body),

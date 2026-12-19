@@ -1,20 +1,36 @@
-<webui-data data-page-title="Task Story Plans & Pricing" data-page-subtitle="" data-page-description="Compare Task Story plans, from the free Single Developer plan to Team plans with shared space, and read how seats and story retention work."></webui-data>
+<webui-data data-page-title="Task Story Plans & Pricing" data-page-subtitle="" data-page-description="Compare Task Story plans, from the free Single Developer plan to Team plans with shared space, and read how seats, the free trial, and story retention work."></webui-data>
 
 ## Plans
 
 <app-plans></app-plans>
 
-<webui-quote theme="warning" class="pa-3 mt-3">Task Story is in development, so paid plans are not for sale yet, and these plans and prices are not final. Plans and pricing may change without notice.</webui-quote>
-
 ## Questions
 
 ### What counts as a seat?
 
-In Team plans, only the seats used in a month are charged. A seat is used when its person opens Task Story while signed in at least once that month.
+A seat is one person on your team. A seat is used when its person opens Task Story while signed in.
+
+### How are seats charged?
+
+A monthly Team plan charges only the seats used in the month that is ending. Someone who never opened Task Story that month costs nothing.
+
+A yearly Team plan is paid ahead, so it charges every seat in your plan, used or not. A seat you add during the year is charged for the rest of it.
+
+### Is there a free trial?
+
+Your first paid plan starts with a 30-day free trial. It asks for a card, but cancel before the trial ends and you pay nothing. When it ends, a monthly Team plan is charged for the seats used in the trial, and a yearly one for the seats in your plan.
+
+### Can I cancel or change my plan?
+
+Yes, at any time in My Subscription. You can keep the plan until the end of what you paid for, or end it at once and get the unused part back. Moving to a bigger plan charges the difference, and moving to a smaller one lowers your next payment.
+
+### Who handles the payments?
+
+Payments are processed by Paddle.com, our reseller, which also sends your invoices. Task Story never sees your card.
 
 ### What happens when I reach a free plan limit?
 
-Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some. Paid plans have higher limits or none, once they are for sale.
+Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some. Paid plans have higher limits or none.
 
 ### What is story retention?
 

@@ -461,6 +461,40 @@ test.describe('app-item', () => {
         await expect(item.getByLabel('Solution name')).toHaveValue('Half written');
     });
 
+    test('shows who owns a problem and who made it, and hands it back to its owner before', async ({ page }) => {
+        await openSignedIn(page, '/problems');
+        await joinTeam(page);
+        await page.evaluate(async () => {
+            const mine = window.server.as(window.me);
+            mine.call('POST', 'session', { teamId: mine.call('GET', 'teams')[0].id });
+            await window.taskStory.sessionChanged();
+        });
+        const problem = await add(page, 'problem', { name: 'Shared Work' });
+        await page.evaluate(id => {
+            const karina = window.server.as(2);
+            karina.call('POST', 'session', { teamId: karina.call('GET', 'teams')[0].id });
+            karina.call('POST', 'item/own', { itemId: id });
+            return window.taskStory.sessionChanged();
+        }, problem.id);
+        const board = page.locator('app-board');
+        const entry = board.locator('app-sortable-list').first().getByRole('button', { name: /Shared Work/ });
+        await expect(entry).toContainText('Owner: karina');
+        await entry.click();
+        const item = board.locator('app-item');
+        await expect(item).toContainText('Owner: karina');
+        await expect(item).toContainText('Created by: erik');
+        await expect(item.getByRole('button', { name: /^Return to/ })).toBeHidden();
+        await item.getByRole('button', { name: 'Take Ownership' }).click();
+        await expect(item).toContainText('Owner: erik');
+        const history = item.getByRole('list', { name: 'Owner history' });
+        await expect(history.getByRole('listitem')).toHaveText([/erik took it over from karina/, /karina took it over from erik/]);
+        await item.getByRole('button', { name: 'Return to karina' }).click();
+        await expect(item).toContainText('Owner: karina');
+        await expect(history.getByRole('listitem').first()).toContainText('erik returned it to karina');
+        await expect(item.getByRole('button', { name: 'Take Ownership' })).toBeVisible();
+        await expect(item).toContainText('Created by: erik');
+    });
+
     test('deleting a problem says what goes with it', async ({ page }) => {
         await openSignedIn(page, '/problems');
         await addWork(page);
@@ -587,6 +621,10 @@ test.describe('app-plans', () => {
         const team = (await api(page, 'GET', 'plans')).find(p => p.key === 'team');
         await expect(plans).toContainText('Single Developer');
         await expect(plans).toContainText(`$${team.monthlyChargePerUser.toFixed(2)} per user each month`);
+        // Toggling shows yearly prices.
+        await plans.locator('webui-toggle-icon').getByRole('button').click();
+        await expect(plans).toContainText(`$${team.yearlyChargePerUser.toFixed(2)} per user each year`);
+        await expect(plans).toContainText('Paid plans are not for sale yet.');
         await expect(plans.getByRole('link')).toHaveCount(1);
         await expect(plans.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/dashboard');
         await expect(plans.locator('article[data-plan="team"]')).toContainText('For teams');
@@ -601,7 +639,7 @@ test.describe('app-subscription', () => {
         await expect(sub).toContainText('You are on the free Single Developer plan.');
         await expect(sub).toContainText('Paid plans are not for sale yet.');
         await expect(sub.locator('app-plans article[data-plan=""]')).toContainText('Your current plan');
-        await expect(sub.getByRole('button')).toHaveCount(0);
+        await expect(sub.getByRole('button', { name: /trial|Choose|Switch|Cancel/ })).toHaveCount(0);
     });
 
     test('a Team plan names its team, then adds and removes seats by email', async ({ page }) => {
@@ -626,5 +664,99 @@ test.describe('app-subscription', () => {
         await sub.getByRole('button', { name: 'Remove Karina from your seats' }).click();
         await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
         await expect(seats).not.toContainText('Karina');
+    });
+});
+
+// Opens My Subscription with plans for sale. Paddle.js is replaced by one that pays each checkout at once, and keeps what it
+// was asked to open as window.opened.
+async function openSelling(page) {
+    await openSignedIn(page, '/account/subscription');
+    await page.evaluate(() => {
+        window.opened = [];
+        window.Paddle = {
+            Environment: { set: name => { window.paddleEnvironment = name; } },
+            Initialize: options => { window.paddleOptions = options; },
+            Checkout: {
+                open: options => {
+                    window.opened.push(options);
+                    if (options.customData) window.server.pay(options.customData.myfi_checkout);
+                    window.paddleOptions.eventCallback({ name: 'checkout.completed' });
+                },
+                close: () => { window.closed = true; },
+            },
+        };
+        window.server.sellPlans();
+        return window.taskStory.sessionChanged();
+    });
+    return page.locator('app-subscription');
+}
+
+test.describe('app-billing', () => {
+    test('buys a plan with a trial through Paddle, and shows it once MyFi has it', async ({ page }) => {
+        const sub = await openSelling(page);
+        await expect(sub.locator('app-plans')).not.toContainText('not for sale yet');
+        await sub.getByRole('button', { name: 'Start 30-day free trial: Team' }).click();
+        await expect(sub).toContainText('You are on the Team plan.');
+        const billing = sub.locator('app-billing');
+        await expect(billing).toContainText('Your free trial ends on');
+        await expect(billing).toContainText('you pay for the seats used in it, 1 so far');
+        await expect(billing).toContainText('Payments are processed by Paddle.com, our reseller.');
+        const asked = await page.evaluate(() => ({ opened: window.opened, token: window.paddleOptions.token, environment: window.paddleEnvironment, closed: window.closed }));
+        expect(asked.opened[0].items).toEqual([{ priceId: 'pri_team_month', quantity: 1 }]);
+        expect(asked).toMatchObject({ token: 'test_simulated', environment: 'sandbox', closed: true });
+    });
+
+    test('changes plans after showing the cost', async ({ page }) => {
+        const sub = await openSelling(page);
+        await sub.getByRole('button', { name: 'Start 30-day free trial: Single Developer Pro' }).click();
+        await expect(sub).toContainText('You are on the Single Developer Pro plan.');
+        await sub.locator('app-plans webui-toggle-icon').getByRole('button').click();
+        await sub.getByRole('button', { name: 'Switch to this plan: Team' }).click();
+        const dialog = page.locator('webui-dialogs');
+        await expect(dialog).toContainText('Switch to Team, paid yearly for 1 seat? You pay nothing now. Your next payment is on');
+        await expect(dialog).toContainText('$49.90');
+        await dialog.getByRole('button', { name: 'Confirm' }).click();
+        await expect(sub).toContainText('You are on the Team plan.');
+        await expect(sub.locator('app-billing')).toContainText('you pay yearly for the seats in your plan, which has 1 now');
+    });
+
+    test('cancels at the end, takes it back, then cancels at once', async ({ page }) => {
+        const sub = await openSelling(page);
+        const billing = sub.locator('app-billing');
+        await sub.getByRole('button', { name: 'Start 30-day free trial: Single Developer Pro' }).click();
+        await billing.getByRole('button', { name: 'Cancel Plan' }).click();
+        await expect(billing).toContainText('You won\'t be charged either way.');
+        await billing.getByRole('button', { name: /^End on/ }).click();
+        await expect(billing).toContainText('Your plan ends on');
+        // A plan that is ending is kept before it is changed.
+        await expect(sub.getByRole('button', { name: /Switch/ })).toHaveCount(0);
+        await billing.getByRole('button', { name: 'Keep My Plan' }).click();
+        await expect(billing).toContainText('Your free trial ends on');
+        await billing.getByRole('button', { name: 'Cancel Plan' }).click();
+        await billing.getByRole('button', { name: 'End now' }).click();
+        await expect(sub).toContainText('You are on the free Single Developer plan.');
+        // One trial, so the next purchase is paid for.
+        await expect(sub.getByRole('button', { name: 'Choose this plan: Team' })).toBeVisible();
+    });
+
+    test('shows why a request was refused', async ({ page }) => {
+        const sub = await openSelling(page);
+        await page.evaluate(() => window.taskStory.api.request('POST', 'billing/checkout', { plan: 'team', interval: 'month' }).then(c => window.server.pay(c.customData.myfi_checkout)));
+        await sub.getByRole('button', { name: 'Start 30-day free trial: Team' }).click();
+        await expect(sub.locator('app-billing webui-alert')).toContainText('You already have a plan. Change it instead.');
+    });
+
+    test('says when a payment failed, and changes the card', async ({ page }) => {
+        const sub = await openSelling(page);
+        await page.evaluate(() => {
+            const billing = document.querySelector('app-billing');
+            billing.state = { ...billing.state, subscription: { plan: 'team', interval: 'month', status: 'past_due', renewsAt: '2099-01-31T12:00:00Z', endsAt: null, paidSeats: 1, nextSeats: 1 } };
+            const request = window.taskStory.api.request;
+            window.taskStory.api.request = (method, path, body) => path === 'billing/card' ? Promise.resolve({ transactionId: 'txn_1' }) : request(method, path, body);
+        });
+        const billing = sub.locator('app-billing');
+        await expect(billing).toContainText('Your last payment did not go through.');
+        await billing.getByRole('button', { name: 'Change Card' }).click();
+        await expect.poll(() => page.evaluate(() => window.opened[0]?.transactionId)).toBe('txn_1');
     });
 });

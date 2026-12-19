@@ -13,7 +13,7 @@ Ownership drives iterative development with short release cycles.
 
 Each part of the workflow (project, problem, solution, and task) has exactly one owner at a time, and ownership can move between people as the work progresses. One owner doesn't mean only one person works on it. The owner takes the lead and makes the final decisions, weighing the team's discussion, facts, and opinions.
 
-In Task Story, whoever adds an item becomes its owner. To take over a problem or solution, open it and click **Take Ownership**.
+In Task Story, whoever adds an item becomes its owner. To take over a problem or solution, open it and click **Take Ownership**. To hand it back, such as when your part is done or you need questions answered, click **Return to** with the name of whoever had it before you. Each problem and solution shows who created it, which never changes, and its owner history.
 
 <webui-quote theme="success">
 
@@ -58,6 +58,10 @@ Based on what they measured, the developer opens the best solution and clicks **
 Whoever works on the chosen solution adds a task to it for each piece of work they are doing. Tasks are private to the person who adds them.
 
 As the work goes, set the solution's status, until it is done.
+
+## Hand it back for questions and review
+
+When the developer is finished, or needs questions answered, they click **Return to** on the problem, and it goes back to whoever owned it before. That owner reviews the work, answers the questions, or writes down what is wrong with it, and then returns it to the developer in the same way. The owner history on the problem shows each hand-over, so nobody has to ask who has it.
 
 ## Resolve problems by publishing their story
 

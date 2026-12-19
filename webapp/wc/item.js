@@ -9,6 +9,8 @@
 {
     const AUTOSAVE_DELAY = 1200;
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    // The name in a person: tag, such as alex from person:alex. Empty for no one.
+    const personName = tag => (tag || '').replace('person:', '');
     const views = { Editor: 'editor', Both: 'both', Rendered: 'rendered' };
 
     webui.define('app-item', {
@@ -258,9 +260,12 @@
             });
             row.append(t._quickRow, t._tagInput);
             t._owner = webui.create('webui-flex', { wrap: '', align: 'center' });
-            t._ownerText = webui.create('span', { class: 'f-small' });
+            // Outlined, so the two read as separate labels.
+            t._ownerText = webui.create('webui-badge', { outlined: '' });
+            t._createdText = webui.create('webui-badge', { outlined: '' });
             t._takeBtn = t.button('Take Ownership', { theme: 'info', 'start-icon': 'user-check' }, () => t.act(() => t._api.request('POST', 'item/own', { itemId: t._item.id })));
-            t._owner.append(t._ownerText, t._takeBtn);
+            t._returnBtn = t.button('Return Ownership', { theme: 'info', 'start-icon': 'reply' }, () => t.act(() => t._api.request('POST', 'item/return', { itemId: t._item.id })));
+            t._owner.append(t._ownerText, t._createdText, t._takeBtn, t._returnBtn);
             row.append(t._owner);
             return row;
         },
@@ -386,9 +391,14 @@
                     t._projectSelect.value = item.projectId;
                 });
             }
-            if (c.shared) t._ownerText.innerText = item.owner ? `Owner: ${item.owner.replace('person:', '')}` : 'You will be its owner';
+            if (c.shared) t._ownerText.innerText = !item.id ? 'You will be its owner' : `Owner: ${personName(item.owner) || 'None'}`;
             else t._ownerText.innerText = 'Private to you';
+            t._createdText.innerText = c.ownerOnly && item.id ? `Created by: ${personName(item.createdBy) || 'a deleted account'}` : '';
+            show(t._createdText, !!c.ownerOnly && !!item.id);
             show(t._takeBtn, !!item.id && !item.canEdit);
+            show(t._returnBtn, !!item.returnTo);
+            // The label is shown as HTML, so the name is escaped.
+            if (item.returnTo) t._returnBtn.setAttribute('label', webui.escapeHtml(`Return to ${personName(item.returnTo)}`));
             t.renderTags();
             t.renderOverview();
             t.renderState();
@@ -478,7 +488,7 @@
             const frag = document.createDocumentFragment();
             groups.filter(([, items]) => items && items.length).forEach(([title, items]) => {
                 const list = webui.create('app-sortable-list', { label: title, nosort: '' });
-                list.items = items.map(i => Object.assign({ id: i.id, label: i.name, mark: i.status === 'cancelled' ? 'done' : '', detail: i.type === 'task' ? '' : i.owner.replace('person:', '') },
+                list.items = items.map(i => Object.assign({ id: i.id, label: i.name, mark: i.status === 'cancelled' ? 'done' : '', detail: i.type === 'task' ? '' : personName(i.owner) },
                     i.status ? { badge: ts.statusOf(i.status).label, theme: ts.statusOf(i.status).theme } : {}));
                 list.addEventListener('select', ev => {
                     ev.stopPropagation();
@@ -487,6 +497,17 @@
                 });
                 frag.append(webui.create('h3', { class: 'my-1', text: title }), list);
             });
+            const history = item.ownerHistory || [];
+            if (history.length) {
+                const when = v => new Date(v).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+                const who = tag => personName(tag) || 'a deleted account';
+                const lines = webui.create('webui-flex', { column: '', gap: '1', role: 'list', 'aria-label': 'Owner history' });
+                lines.append(...history.map(h => webui.create('span', {
+                    role: 'listitem', class: 'f-small',
+                    text: `${when(h.changed)}: ${h.action === 'returned' ? `${who(h.from)} returned it to ${who(h.owner)}` : h.from ? `${who(h.owner)} took it over from ${who(h.from)}` : `${who(h.owner)} took it over`}`,
+                })));
+                frag.append(webui.create('h3', { class: 'my-1', text: 'Owner history' }), lines);
+            }
             t._linked.replaceChildren(frag);
         },
         /** What the workflow asks next for this item: { text, steps: [{ label, icon, theme, run }] }. */

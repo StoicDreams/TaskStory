@@ -1,19 +1,19 @@
 {
-  "checked": 1797361755944,
+  "checked": 1797643345063,
   "dependencies": [
     {
-      "current": "1.65.2",
+      "current": "1.66.0",
       "dev": true,
       "file": "package.json",
-      "inRange": "1.66.0",
+      "inRange": "1.66.1",
       "manager": "npm",
       "name": "@playwright/test",
-      "newest": "1.66.0",
+      "newest": "1.66.1",
       "notices": [],
-      "range": "^1.65.2",
-      "step": "minor",
-      "update": "npm install '@playwright/test@1.66.0' --save-dev",
-      "updateInRange": "npm install '@playwright/test@1.66.0' --save-dev",
+      "range": "^1.66.0",
+      "step": "patch",
+      "update": "npm install '@playwright/test@1.66.1' --save-dev",
+      "updateInRange": "npm install '@playwright/test@1.66.1' --save-dev",
       "vulnerable": []
     },
     {
@@ -47,7 +47,7 @@
       "vulnerable": []
     },
     {
-      "current": "31.0.1",
+      "current": "31.3.0",
       "dev": true,
       "file": "package.json",
       "inRange": "31.3.0",
@@ -55,10 +55,10 @@
       "name": "jsdom",
       "newest": "31.3.0",
       "notices": [],
-      "range": "^31.0.1",
-      "step": "minor",
-      "update": "npm install jsdom@31.3.0 --save-dev",
-      "updateInRange": "npm install jsdom@31.3.0 --save-dev",
+      "range": "^31.3.0",
+      "step": "",
+      "update": null,
+      "updateInRange": null,
       "vulnerable": []
     },
     {

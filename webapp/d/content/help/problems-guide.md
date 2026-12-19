@@ -17,6 +17,6 @@ Describe the problem from the user's point of view, and never prescribe a soluti
 
 Click **Propose a Solution** to add a [solution](/help/solutions) to it. A problem has no status of its own, because its solutions do.
 
-Only the problem's owner can change it, choose its solution, or publish it. Click **Take Ownership** to take it over.
+Only the problem's owner can change it, choose its solution, or publish it. Click **Take Ownership** to take it over, and **Return to** to give it back to whoever had it before you, such as when your work is done or you have questions. Each problem shows who created it, and its owner history lists every hand-over.
 
 Once every solution and task is finished, click **Publish Story** to turn the problem into a [story](/help/stories).

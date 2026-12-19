@@ -178,6 +178,41 @@ test.describe('app-simulated-api', () => {
         expect(result.afterTakingOver).toBe('mine now');
     });
 
+    test('problems and solutions keep who made them and who owned them, and an owner can give one back', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { person, team, join } = window.start();
+            const [erik, karina] = [person('Erik'), person('Karina')];
+            const teamId = team(erik, 'Karina');
+            join(erik, teamId);
+            join(karina, teamId);
+            const shared = erik.add('problem', 'Shared');
+            const idea = erik.add('solution', 'Idea', shared.id);
+            const task = erik.add('task', 'Mine', idea.id);
+            const out = { created: [shared.createdBy, shared.ownerHistory, shared.returnTo], nobody: erik.api('POST', 'item/return', { itemId: shared.id }) };
+            karina.api('POST', 'item/own', { itemId: shared.id });
+            out.karina = karina.item(shared.id);
+            out.erikReturns = erik.api('POST', 'item/return', { itemId: shared.id });
+            out.returned = karina.api('POST', 'item/return', { itemId: shared.id });
+            out.erik = erik.item(shared.id);
+            out.again = erik.api('POST', 'item/own', { itemId: shared.id }).ownerHistory.length;
+            out.task = [task.createdBy, 'ownerHistory' in task, erik.api('POST', 'item/return', { itemId: task.id })];
+            out.solution = [idea.createdBy, idea.ownerHistory];
+            return out;
+        });
+        expect(result.created).toEqual(['person:erik', [], '']);
+        expect(result.nobody).toBe('error 409: There is no one to return this problem to. Nobody else owned it before you, or they have left this team.');
+        expect(result.karina).toMatchObject({ owner: 'person:karina', createdBy: 'person:erik', returnTo: 'person:erik', canEdit: true });
+        expect(result.karina.ownerHistory).toMatchObject([{ owner: 'person:karina', from: 'person:erik', action: 'took' }]);
+        expect(result.erikReturns).toBe('error 403: Only the owner can return this problem.');
+        expect(result.returned).toMatchObject({ owner: 'person:erik', createdBy: 'person:erik', returnTo: '', canEdit: false });
+        expect(result.erik).toMatchObject({ returnTo: 'person:karina', canEdit: true });
+        expect(result.erik.ownerHistory.map(h => [h.action, h.from, h.owner])).toEqual([['returned', 'person:karina', 'person:erik'], ['took', 'person:erik', 'person:karina']]);
+        expect(result.again).toBe(2);
+        expect(result.task).toEqual(['', false, 'error 400: Only problems and solutions have an owner to change.']);
+        expect(result.solution).toEqual(['person:erik', []]);
+    });
+
     test('solutions come from a problem and tasks from a solution, and their links and tags follow a rename', async ({ page }) => {
         await server(page);
         const result = await page.evaluate(() => {

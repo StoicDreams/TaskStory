@@ -1,6 +1,6 @@
 # Task Story
 
-[Version: 0.1.57](https://github.com/StoicDreams/TaskStory)
+[Version: 0.1.58](https://github.com/StoicDreams/TaskStory)
 
 [WebUI](https://github.com/StoicDreams/WebUI)
 

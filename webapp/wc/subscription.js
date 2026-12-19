@@ -1,10 +1,10 @@
 /* My Subscription: the plan you are on, and for a Team plan its name and seats, then every plan to compare.
- * Paid plans can't be bought here yet. MyFi turns one on for an account, so there is nothing here to pay, change, or cancel.
+ * Paid plans are bought, changed, and cancelled with app-billing.
  */
 "use strict"
 {
     webui.define('app-subscription', {
-        preload: 'app:store app:plans button flex paper quote input-text alert',
+        preload: 'app:store app:plans app:billing button flex paper quote input-text alert',
         constructor() {
             this._unsubs = [];
         },
@@ -30,9 +30,9 @@
             const ts = window.taskStory;
             const load = t._load = {};
             try {
-                const [plans, status, seats] = await Promise.all([ts.api.request('GET', 'plans'), ts.api.request('GET', 'subscription'), ts.api.request('GET', 'subscription/seats')]);
+                const [plans, status, seats, billing] = await Promise.all(['plans', 'subscription', 'subscription/seats', 'billing'].map(path => ts.api.request('GET', path)));
                 if (load !== t._load) return;
-                Object.assign(t, { _plan: plans.find(p => p.key === status.currentKey), _status: status, _seats: seats });
+                Object.assign(t, { _plans: plans, _plan: plans.find(p => p.key === status.currentKey), _status: status, _seats: seats, _billing: billing });
             } catch (ex) {
                 if (load === t._load) t.replaceChildren(webui.create('webui-alert', { variant: 'danger', show: '', text: ts.message(ex) }));
                 return;
@@ -63,6 +63,10 @@
             frag.appendChild(webui.create('webui-quote', { theme: until ? 'info' : 'success', class: 'pa-3', text: `You are on the ${plan.key ? '' : 'free '}${plan.name} plan.${until}` }));
             t._error = webui.create('webui-alert', { variant: 'danger' });
             frag.appendChild(t._error);
+            const billing = webui.create('app-billing');
+            billing.plans = t._plans;
+            billing.state = t._billing;
+            frag.appendChild(billing);
             if (window.taskStory.isTeamPlan(plan)) {
                 // Seats are added to a team, which is made by naming it.
                 frag.append(...(status.name ? [t.seatsPanel(), t.namePanel()] : [t.namePanel()]));
@@ -71,11 +75,9 @@
             const col = webui.create('webui-flex', { column: '', gap: '2' });
             const plans = webui.create('app-plans');
             plans.current = status.currentKey;
-            col.append(
-                webui.create('h2', { class: 'my-0', text: 'Plans' }),
-                webui.create('p', { text: 'Paid plans are not for sale yet. Plans and prices may change before they are.' }),
-                plans,
-            );
+            plans.billing = t._billing;
+            plans.addEventListener('choose', ev => billing.choose(ev.detail));
+            col.append(webui.create('h2', { class: 'my-0', text: 'Plans' }), plans);
             paper.appendChild(col);
             frag.appendChild(paper);
             t.replaceChildren(frag);
@@ -105,6 +107,10 @@
             const col = webui.create('webui-flex', { column: '', gap: '2' });
             col.appendChild(webui.create('h2', { class: 'my-0', text: 'Seats' }));
             col.appendChild(webui.create('p', { class: 'f-small', text: `${used} seat${used === 1 ? '' : 's'} used this month. Each seat is one person, who joins your team the next time they open Task Story. They need a Stoic Dreams account with the email you add here. The address itself is not kept, so it shows masked.` }));
+            const sub = t._billing.subscription;
+            if (sub?.interval === 'year' && sub.status === 'active' && !sub.endsAt) {
+                col.appendChild(webui.create('p', { class: 'f-small', text: 'Your yearly plan is paid for the seats in it, used or not. Adding a seat you haven\'t paid for charges you for it for the rest of the year, usually within a few minutes.' }));
+            }
             const row = webui.create('webui-flex', { gap: '3', align: 'flex-end', wrap: '' });
             const name = webui.create('webui-input-text', { label: 'Seat name', maxlength: '50', helper: 'Name of the person this seat belongs to.' });
             const email = webui.create('webui-input-text', { label: 'Seat email', maxlength: '300', type: 'email', helper: 'Must match the email they use for their Stoic Dreams account.' });

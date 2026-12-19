@@ -13,6 +13,6 @@ Each solution starts as a **Concept**. Research it, compare it, and prototype it
 
 Set its **Status** as the work goes: Planned, In Progress, QA Ready, In Review, then Done. Click **Add Task** for each piece of work you are doing on it.
 
-Only the solution's owner can change its text. Click **Take Ownership** to take it over. Its status can also be set by the problem's owner.
+Only the solution's owner can change its text. Click **Take Ownership** to take it over, and **Return to** to give it back to its owner before you. Each solution shows who created it and its owner history. Its status can also be set by the problem's owner.
 
 When the problem is published, Done solutions are the ones that shipped, and Cancelled ones are the ones you dropped. Both are kept in the [story](/help/stories).

@@ -158,6 +158,7 @@
             '| Name | Details |', '| --- | --- |',
             `| Name | ${item.name} |`,
             ...(type === 'task' ? [] : [`| Owner | ${tags.owner(item.tags) || 'None'} |`]),
+            ...(type === 'problem' || type === 'solution' ? [`| Created By | ${item.createdBy || 'None'} |`] : []),
             ...(item.status ? [`| Status | ${statusOf(item.status).label} |`] : []),
             `| Tags | ${(item.tags || []).join(', ')} |`,
             `| Created | ${date(item.created)} |`,

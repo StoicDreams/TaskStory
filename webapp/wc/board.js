@@ -233,14 +233,15 @@
             const c = ts.types[type];
             const find = t._find ? t._find.value.trim().toLowerCase() : '';
             const items = !find ? t._items : t._items.filter(i => [i.name, ...c.fields.map(f => i[f.key])].join('\n').toLowerCase().includes(find));
+            const owner = i => `Owner: ${(i.owner || '').replace('person:', '') || 'None'}`;
             const detail = {
                 project: i => plural(i.problems.length, 'open problem'),
                 problem: i => {
                     const left = i.story.left.length + i.story.othersLeft;
                     const state = i.story.ready ? 'Story ready' : i.solutions.length ? `${plural(i.solutions.length, 'solution')}, ${left} left to finish` : 'No solutions yet';
-                    return [i.project && i.project.name, state].filter(Boolean).join(' · ');
+                    return [i.project && i.project.name, state, owner(i)].filter(Boolean).join(' · ');
                 },
-                solution: i => [i.problem.name, i.tasks.length && plural(i.tasks.length, 'task')].filter(Boolean).join(' · '),
+                solution: i => [i.problem.name, i.tasks.length && plural(i.tasks.length, 'task'), owner(i)].filter(Boolean).join(' · '),
                 task: i => `${i.solution.name} · ${i.problem.name}`,
                 story: i => `${day(i.created)} · ${(i.publishedOwner || '').replace('person:', '')}`,
             }[type];
