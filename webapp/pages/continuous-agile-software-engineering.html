@@ -40,8 +40,10 @@
 		// so framework changes show before they are published, and from cdn.myfi.ws everywhere else.
 		window.webuiCdn = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'http://localhost:3180/' : webuiLocal ? '/webui-cdn/' : 'https://cdn.myfi.ws/';
 		document.write('<link href="' + webuiCdn + 'css/webui.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
 	</script>
-	<link href="css/app.min.css?v=d5706ae157" rel="stylesheet" />
+	<link href="css/app.min.css?v=0186f0a739" rel="stylesheet" />
 	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
 
 	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
@@ -90,7 +92,7 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="5d8b0e8231">
+	<meta name="webui-prerender" content="47ce23cf3e">
 </head>
 
 <body>
@@ -98,7 +100,7 @@
 	<webui-app data-removeclass=".nav|open;.shared|open">
 		<div data-prerendered>
 <p>Some teams ship a new feature every week or two, while others spend months on a handful. The difference is rarely talent, and it is not shortcuts on security or testing. It is usually the workflow: how the team decides what to work on, how it explores options, and how quickly it learns from what it shipped.</p>
-<p>Continuous Agile Software Engineering (CASE) is the workflow Task Story is built around. This page explains the ideas behind it and how each one shows up in the app.</p>
+<p>Continuous Agile Software Engineering (CASE) is the workflow Task Story is built around. Erik Gassler wrote the book on it, <em>CASE: Continuous Agile Software Engineering</em>, and built Task Story to work that way. This page explains the ideas behind it and how each one shows up in the app.</p>
 <p>On this page:</p>
 <ul>
 <li><a href="#mindset">Agile is a mindset, not a ceremony</a></li>

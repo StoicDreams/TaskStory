@@ -136,24 +136,32 @@
 <div class="plans"></div>
 <style type="text/css">
 :host { display:block; }
-webui-toggle-icon { margin:0.5rem 0 1rem; }
-.plans { display:grid; grid-template-columns:repeat(auto-fit, minmax(15rem, 1fr)); gap:1rem; }
-.plan { position:relative; display:flex; flex-direction:column; gap:0.5rem; padding:1rem; border-radius:var(--corners, 4px); border:2px solid color-mix(in srgb, currentColor 30%, transparent); background:var(--color-background); color:inherit; }
-.plan.featured { border-color:var(--color-primary); box-shadow:inset 0 0 0 2px var(--color-primary); }
-.badge { position:absolute; top:-0.8rem; right:1rem; background:var(--color-primary); color:var(--color-primary-offset); padding:0.1rem 0.6rem; border-radius:1rem; font-size:0.85em; font-weight:bold; }
-.cta, .soon { display:block; box-sizing:border-box; width:100%; font:inherit; background:transparent; text-align:center; font-weight:bold; padding:0.5rem 1rem; border-radius:0.25rem; border:2px solid var(--color-primary); color:inherit; text-decoration:none; }
+webui-toggle-icon { margin:0.5rem 0 1.5rem; }
+.plans { display:grid; grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr)); gap:1.25rem; align-items:stretch; }
+/* Each card spans six rows of the grid and shares them (subgrid), so prices and buttons line up across the cards. */
+.plan { position:relative; display:grid; grid-row:span 6; grid-template-rows:subgrid; align-content:start; gap:0.9rem; padding:1.75rem 1.5rem; border-radius:calc(var(--corners, 4px) * 1.5); border:1px solid var(--color-line, color-mix(in srgb, currentColor 15%, transparent)); background:var(--color-surface, var(--color-background)); color:inherit; }
+.plan.featured { border-color:var(--color-primary); background:var(--color-surface-raised, var(--color-background)); box-shadow:0 1.25rem 3rem rgb(0 0 0 / 35%); }
+.badge { position:absolute; top:-0.8rem; left:1.5rem; background:var(--color-primary); color:var(--color-primary-offset); padding:0.15rem 0.75rem; border-radius:1rem; font-size:0.8em; font-weight:700; }
+/* Name, what it is for, price, then the button, with the limits last, so the buttons line up across the cards. */
+h3 { order:0; margin:0; font-size:1.2rem; color:inherit; }
+p:not([class]) { order:1; color:var(--color-muted, inherit); }
+.price { order:2; align-self:end; font-family:var(--font-family-display, inherit); font-size:1.6rem; font-weight:700; letter-spacing:-0.01em; line-height:1.2; }
+.mark { order:3; font-size:0.9em; color:color-mix(in srgb, var(--color-success) 55%, var(--color-white, #fff)); font-weight:700; }
+.action { order:4; }
+dl { order:5; margin:0; padding-top:1rem; border-top:1px solid var(--color-line, color-mix(in srgb, currentColor 15%, transparent)); display:flex; flex-direction:column; gap:0.6rem; flex-grow:1; }
+.cta, .soon { display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:100%; min-height:2.75rem; font:inherit; background:transparent; text-align:center; font-weight:600; padding:0.5rem 1rem; border-radius:var(--corners, 4px); border:1px solid var(--color-line-strong, color-mix(in srgb, currentColor 30%, transparent)); color:inherit; text-decoration:none; }
+.featured .cta { background:var(--color-primary); color:var(--color-primary-offset); border-color:var(--color-primary); }
 button.cta { cursor:pointer; }
-.soon { border-color:transparent; }
-.cta:focus-visible { outline:3px solid var(--color-info); outline-offset:2px; }
-h3 { margin:0; color:var(--color-title); }
+.cta:hover { filter:brightness(1.12); }
+.soon { border-style:dashed; color:var(--color-muted, inherit); font-weight:500; }
+.cta:focus-visible { outline:var(--focus-outline, 3px solid var(--color-info)); outline-offset:var(--focus-offset, 2px); }
 p { margin:0; }
-.price { font-size:1.25em; font-weight:bold; }
-.mark { font-size:0.9em; color:var(--color-success); font-weight:bold; }
 .mark:empty, .notice:empty { display:none; }
-dl { margin:0; display:flex; flex-direction:column; gap:0.25rem; flex-grow:1; }
-dl div { display:flex; justify-content:space-between; gap:1rem; border-bottom:1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.notice { color:var(--color-muted, inherit); }
+dl div { display:flex; justify-content:space-between; gap:1rem; font-size:0.92em; }
 dt, dd { margin:0; }
-dd { text-align:right; font-weight:bold; }
+dt { color:var(--color-muted, inherit); }
+dd { text-align:right; font-weight:600; }
 </style>
 `
     });

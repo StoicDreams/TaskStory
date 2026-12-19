@@ -40,8 +40,10 @@
 		// so framework changes show before they are published, and from cdn.myfi.ws everywhere else.
 		window.webuiCdn = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'http://localhost:3180/' : webuiLocal ? '/webui-cdn/' : 'https://cdn.myfi.ws/';
 		document.write('<link href="' + webuiCdn + 'css/webui.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
 	</script>
-	<link href="css/app.min.css?v=d5706ae157" rel="stylesheet" />
+	<link href="css/app.min.css?v=0186f0a739" rel="stylesheet" />
 	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
 
 	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
@@ -92,7 +94,7 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="3227c61e28">
+	<meta name="webui-prerender" content="b41b67e05e">
 </head>
 
 <body>
@@ -103,8 +105,7 @@
 <p>Task Story is project management for software teams that ship in short, continuous iterations. Define the problem first, try more than one solution, and publish a story of what shipped and what you dropped.</p>
 
 <p>Try It Free
-Try the Demo
-How It Works</p>
+Try the Demo</p>
 
 <p>The demo needs no account, and nothing you do in it is saved or sent. Free for one developer. Team plans add a shared space and a seat for each teammate.</p>
 
@@ -138,11 +139,15 @@ Your own to-do list sits next to the team's work, under the solutions you are bu
 Write in Markdown and switch between the editor, the rendered view, or both. Copy any item as Markdown or HTML.
 Each person chooses whether changes save automatically or only when they click Save.</p>
 
-<h2>The method behind it</h2>
-<p>Task Story follows Continuous Agile Software Engineering (CASE), the way we work at Stoic Dreams: short iterations, problems before solutions, and learning from every decision, including the ones you dropped.</p>
+<h2>Made by the author of CASE</h2>
+
+<p>Task Story is made by Erik Gassler, the author of <em>CASE: Continuous Agile Software Engineering</em>. The book sets out twelve tenets for building software simply: small steps, fast feedback, automation, and delivering updates to customers continuously.</p>
+<p>Task Story is the tool he built to work that way. Problems come before solutions, more than one idea gets tried, and every story keeps what shipped, what was dropped, and why. It is how we work at Stoic Dreams.</p>
 
 <p>How Task Story Uses CASE
-Read about CASE</p>
+Read about CASE
+Get the Book</p>
+
 
 <h2>Try it free</h2>
 <p>The free Single Developer plan has the same workflow: problems, solutions, stories, tasks, and the dashboard. Use it for side projects, or to try the approach before bringing in your team. When you are ready, a Team plan adds the shared space.</p>

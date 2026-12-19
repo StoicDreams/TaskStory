@@ -21,8 +21,8 @@
             const ts = window.taskStory;
             const how = webui.create('details', { class: 'mb-2' });
             const kept = ts.keep.get('how');
-            // A phone shows the work first, and everyone can fold it away or open it.
-            how.open = kept ? kept === 'open' : window.innerWidth >= 800;
+            // The work comes first. Everyone can open it, and it stays as they leave it.
+            how.open = kept === 'open';
             how.append(webui.create('summary', { text: 'How work moves through Task Story' }));
             const list = webui.create('ol', { class: 'my-1' });
             steps.forEach(([title, text]) => {

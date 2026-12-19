@@ -1,6 +1,6 @@
 <webui-data data-page-title="Task Story" data-page-subtitle="" data-page-description="Project management for software teams: define the problem, try several solutions, and publish a story of what shipped and what you dropped."></webui-data>
 
-<app-hero image="/img/screenshots/dashboard.png" alt="The Task Story dashboard, with a team's problems beside the one chosen, its solutions, and its next step">
+<app-hero stacked image="/img/screenshots/dashboard.png" alt="The Task Story dashboard, with a team's problems beside the one chosen, its solutions, and its next step">
 
 # Track the problem, not just the ticket.
 
@@ -8,8 +8,7 @@ Task Story is project management for software teams that ship in short, continuo
 
 <webui-flex gap="2" wrap>
 <webui-button theme="primary" start-icon="rocket" href="/dashboard">Try It Free</webui-button>
-<webui-button theme="secondary" start-icon="play" href="/demo">Try the Demo</webui-button>
-<webui-button theme="shade" start-icon="list-check" href="/help/workflow">How It Works</webui-button>
+<webui-button theme="shade" start-icon="play" href="/demo">Try the Demo</webui-button>
 </webui-flex>
 
 The demo needs no account, and nothing you do in it is saved or sent. Free for one developer. Team plans add a shared space and a seat for each teammate.
@@ -69,14 +68,21 @@ Months later, when someone asks why it works this way or whether you ever tried 
 <webui-card name="Save your way" avatar="save">Each person chooses whether changes save automatically or only when they click Save.</webui-card>
 </webui-cards>
 
-## The method behind it
+## Made by the author of CASE
 
-Task Story follows Continuous Agile Software Engineering (CASE), the way we work at Stoic Dreams: short iterations, problems before solutions, and learning from every decision, including the ones you dropped.
+<webui-sideimage class="app-book" src="https://cdn.myfi.ws/img/case/CASE_Digital_Cover.webp" alt="The cover of CASE: Continuous Agile Software Engineering, by Erik Gassler">
+
+Task Story is made by Erik Gassler, the author of *CASE: Continuous Agile Software Engineering*. The book sets out twelve tenets for building software simply: small steps, fast feedback, automation, and delivering updates to customers continuously.
+
+Task Story is the tool he built to work that way. Problems come before solutions, more than one idea gets tried, and every story keeps what shipped, what was dropped, and why. It is how we work at Stoic Dreams.
 
 <webui-flex gap="2" wrap>
-<webui-button theme="secondary" start-icon="book-open" href="/continuous-agile-software-engineering">How Task Story Uses CASE</webui-button>
+<webui-button theme="shade" start-icon="book-open" href="/continuous-agile-software-engineering">How Task Story Uses CASE</webui-button>
 <webui-button theme="shade" start-icon="book" href="https://www.softwarestandards.dev/continuous-agile-software-engineering">Read about CASE</webui-button>
+<webui-button theme="shade" start-icon="cart" href="https://www.amazon.com/dp/B0C47LV1Y8">Get the Book</webui-button>
 </webui-flex>
+
+</webui-sideimage>
 
 ## Try it free
 
@@ -84,6 +90,6 @@ The free Single Developer plan has the same workflow: problems, solutions, stori
 
 <webui-flex gap="2" wrap>
 <webui-button theme="primary" start-icon="rocket" href="/dashboard">Try It Free</webui-button>
-<webui-button theme="secondary" start-icon="play" href="/demo">Try the Demo</webui-button>
-<webui-button theme="info" start-icon="tag" href="/pricing">See Plans</webui-button>
+<webui-button theme="shade" start-icon="play" href="/demo">Try the Demo</webui-button>
+<webui-button theme="shade" start-icon="tag" href="/pricing">See Plans</webui-button>
 </webui-flex>

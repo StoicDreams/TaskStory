@@ -112,5 +112,10 @@
         "name": "Pricing",
         "icon": "tag",
         "url": "/pricing"
+    },
+    {
+        "name": "Feature Requests",
+        "icon": "thumbs-up",
+        "url": "/feature-requests"
     }
 ]

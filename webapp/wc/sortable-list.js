@@ -1,5 +1,5 @@
 /* A list of selectable entries that can be reordered by dragging, or with Alt+Arrow Up and Alt+Arrow Down.
- * Set .items to [{ id, label, mark, detail, badge, theme }] (mark "bug" highlights the entry, "done" crosses it out, detail is a
+ * Set .items to [{ id, label, mark, detail, badge, theme }] (mark "bug" puts a red dot before the name, "done" crosses it out, detail is a
  * smaller second line, and badge is a short label such as a status, in a theme's colors) and .selected to an id.
  * Fires "select" (detail.id) and "reorder" (detail.ids).
  * Candidate for MyFiCDN after the POC.
@@ -185,16 +185,29 @@ button {
 font:inherit;
 text-align:left;
 width:100%;
-padding:0.5em 0.75em;
+padding:0.65em 0.85em;
 border:none;
-border-left:4px solid transparent;
 border-radius:var(--corners, 4px);
-background-color:var(--color-shade);
-color:var(--color-shade-offset);
+background-color:transparent;
+color:inherit;
 cursor:pointer;
+transition:background-color var(--transition-fast, 150ms ease-out);
 }
-li[data-mark="bug"] button {
-border-left-color:var(--color-danger);
+button:hover {
+background-color:var(--color-hover, rgb(127 127 127 / 12%));
+}
+.name {
+font-weight:600;
+}
+li[data-mark="bug"] .name::before {
+content:"";
+display:inline-block;
+width:0.5em;
+height:0.5em;
+margin-right:0.5em;
+vertical-align:0.1em;
+border-radius:50%;
+background-color:var(--color-danger);
 }
 li[data-mark="done"] .name {
 text-decoration:line-through;
@@ -206,8 +219,8 @@ justify-content:space-between;
 gap:0.5em;
 }
 button[aria-current="true"] {
-background-color:var(--color-info);
-color:var(--color-info-offset);
+background-color:color-mix(in srgb, var(--color-info) 22%, transparent);
+box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--color-info) 75%, transparent);
 }
 button:focus-visible {
 outline:var(--focus-outline, 2px solid currentColor);
@@ -215,8 +228,9 @@ outline-offset:var(--focus-offset, 2px);
 }
 .detail {
 display:block;
+margin-top:0.2em;
 font-size:0.8em;
-opacity:0.85;
+color:var(--color-muted, inherit);
 }
 .empty, .hint {
 font-size:0.85em;

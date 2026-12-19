@@ -10,7 +10,7 @@
     const day = value => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
     webui.define('app-board', {
-        preload: 'app:store app:tag-input app:sortable-list app:item button flex paper alert switch select toggle-icon split-panes input-text',
+        preload: 'app:store app:tag-input app:sortable-list app:item button flex alert switch select toggle-icon split-panes input-text',
         attr: ['type'],
         constructor() {
             const t = this;
@@ -65,9 +65,9 @@
             const ts = window.taskStory;
             const fixed = t.fixedType();
             const frag = document.createDocumentFragment();
-            const bar = webui.create('webui-flex', { wrap: '', align: 'stretch', class: 'mb-2' });
+            const bar = webui.create('webui-flex', { wrap: '', align: 'center', class: 'app-board-bar mb-2' });
             if (!fixed) {
-                t._show = webui.create('webui-switch', { label: 'Show', options: work.map(key => ts.types[key].plural).join('|'), value: t.config().plural, theme: 'primary' });
+                t._show = webui.create('webui-switch', { label: 'Show', options: work.map(key => ts.types[key].plural).join('|'), value: t.config().plural, theme: 'info' });
                 t._show.addEventListener('change', () => {
                     const type = work.find(key => ts.types[key].plural === t._show.value);
                     if (type === t.shownType()) return;
@@ -139,14 +139,11 @@
         fit() {
             requestAnimationFrame(() => this._panes?.fitHeight?.());
         },
-        // A labeled group of toggles.
+        // A labeled group of toggles, in one row of the toolbar.
         box(label, ...content) {
-            const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-1' });
-            const row = webui.create('webui-flex', { align: 'center' });
-            row.style.height = '100%';
-            row.append(webui.create('span', { class: 'f-small', text: label }), ...content);
-            paper.append(row);
-            return paper;
+            const row = webui.create('webui-flex', { align: 'center', class: 'app-board-group' });
+            row.append(webui.create('span', { class: 'f-small app-board-label', text: label }), ...content);
+            return row;
         },
         projectTag(project) {
             const { tags } = window.taskStory;

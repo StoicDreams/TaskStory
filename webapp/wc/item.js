@@ -14,7 +14,7 @@
     const views = { Editor: 'editor', Both: 'both', Rendered: 'rendered' };
 
     webui.define('app-item', {
-        preload: 'app:store app:tag-input app:markdown-editor app:sortable-list app:story-publisher button flex paper quote alert tabs input-text switch select toggle-icon icon',
+        preload: 'app:store app:tag-input app:markdown-editor app:sortable-list app:story-publisher button flex alert tabs input-text switch select toggle-icon icon',
         constructor() {
             const t = this;
             t._item = null;
@@ -463,7 +463,7 @@
             t._place.style.display = parents.length ? '' : 'none';
             t._place.replaceChildren(...parents.map(parent => {
                 const c = ts.types[parent.type];
-                const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-2' });
+                const paper = webui.create('div', { class: 'app-card' });
                 paper.style.flex = '1 1 240px';
                 const row = webui.create('webui-flex', { wrap: '', align: 'center' });
                 row.append(t.button(parent.name, { theme: 'shade', 'start-icon': c.icon, 'aria-label': `Open the ${c.label.toLowerCase()} ${parent.name}` }, () => t.open(parent.type, parent.id)));
@@ -495,7 +495,9 @@
                     const chosen = items.find(i => i.id === ev.detail.id);
                     t.open(chosen.type, chosen.id);
                 });
-                frag.append(webui.create('h3', { class: 'my-1', text: title }), list);
+                const section = webui.create('section', { class: 'app-section' });
+                section.append(webui.create('h3', { class: 'app-section-title', text: title }), list);
+                frag.append(section);
             });
             const history = item.ownerHistory || [];
             if (history.length) {
@@ -506,7 +508,9 @@
                     role: 'listitem', class: 'f-small',
                     text: `${when(h.changed)}: ${h.action === 'returned' ? `${who(h.from)} returned it to ${who(h.owner)}` : h.from ? `${who(h.owner)} took it over from ${who(h.from)}` : `${who(h.owner)} took it over`}`,
                 })));
-                frag.append(webui.create('h3', { class: 'my-1', text: 'Owner history' }), lines);
+                const section = webui.create('section', { class: 'app-section' });
+                section.append(webui.create('h3', { class: 'app-section-title', text: 'Owner history' }), lines);
+                frag.append(section);
             }
             t._linked.replaceChildren(frag);
         },
@@ -572,8 +576,9 @@
         renderNext() {
             const t = this;
             const next = t.nextStep();
-            const quote = webui.create('webui-quote', { theme: 'info', class: 'pa-2 my-0' });
+            const quote = webui.create('div', { class: 'app-next-step' });
             const row = webui.create('webui-flex', { wrap: '', align: 'center' });
+            row.append(webui.create('webui-icon', { icon: 'arrow', class: 'app-next-step-icon' }));
             const text = webui.create('span');
             text.style.flex = '1 1 240px';
             text.style.textAlign = 'start';

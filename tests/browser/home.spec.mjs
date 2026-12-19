@@ -1,7 +1,7 @@
 import { test, expect, openPage } from '../support/site.mjs';
 
 test.describe('app-hero', () => {
-    test('shows the home page pitch beside the dashboard screenshot, and Try It Free opens the dashboard', async ({ page }) => {
+    test('shows the home page pitch above the dashboard screenshot, and Try It Free opens the dashboard', async ({ page }) => {
         await openPage(page, '/');
         const hero = page.locator('app-hero');
         await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Track the problem, not just the ticket.');
@@ -13,7 +13,6 @@ test.describe('app-hero', () => {
         await expect(page).toHaveURL(/\/dashboard$/);
         await expect(page.locator('app-workspace')).toContainText('Sign in with your Stoic Dreams account');
     });
-
 });
 
 test.describe('marketing pages', () => {

@@ -2,7 +2,7 @@
 
 Some teams ship a new feature every week or two, while others spend months on a handful. The difference is rarely talent, and it is not shortcuts on security or testing. It is usually the workflow: how the team decides what to work on, how it explores options, and how quickly it learns from what it shipped.
 
-Continuous Agile Software Engineering (CASE) is the workflow Task Story is built around. This page explains the ideas behind it and how each one shows up in the app.
+Continuous Agile Software Engineering (CASE) is the workflow Task Story is built around. Erik Gassler wrote the book on it, *CASE: Continuous Agile Software Engineering*, and built Task Story to work that way. This page explains the ideas behind it and how each one shows up in the app.
 
 On this page:
 

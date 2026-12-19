@@ -69,6 +69,25 @@ test.describe('marketing pages', () => {
         await expect(page.locator('app-workspace')).toContainText('Demo: you are Alex');
     });
 
+    test('the home page says Task Story is made by the author of CASE, with the book and where to get it', async ({ page }) => {
+        await openPage(page, '/');
+        const heading = page.getByRole('heading', { name: 'Made by the author of CASE' });
+        await expect(heading).toBeVisible();
+        const section = page.locator('webui-sideimage.app-book');
+        await expect(section).toContainText('Erik Gassler, the author of CASE: Continuous Agile Software Engineering');
+        await expect(section.locator('img')).toHaveAttribute('src', 'https://cdn.myfi.ws/img/case/CASE_Digital_Cover.webp');
+        await expect(section.getByRole('link', { name: 'Get the Book' })).toHaveAttribute('href', 'https://www.amazon.com/dp/B0C47LV1Y8');
+    });
+
+    test('/feature-requests shows the Task Story board from My Fidelity, and every address under it opens the page', async ({ page }) => {
+        const config = JSON.parse(readText(join(ROOT_FILES, 'appConfig.json')));
+        expect(config.dynNavRoutes).toContain('/feature-requests');
+        await openPage(page, '/feature-requests');
+        const board = page.locator('webui-feature-requests');
+        await expect(board).toHaveAttribute('key', '84508e67-79a3-4867-9907-71b52ba037dc');
+        await expect(board).toHaveAttribute('base', '/feature-requests');
+    });
+
     test('Read about CASE opens the CASE page on softwarestandards.dev', async ({ page }) => {
         await page.route('https://www.softwarestandards.dev/**', route => route.fulfill({ contentType: 'text/html', body: '<p>CASE</p>' }));
         await openPage(page, '/');
