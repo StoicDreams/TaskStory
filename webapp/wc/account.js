@@ -1,10 +1,10 @@
-/* Profile and team settings: the name teammates see, how changes are saved, and the team worked in.
- * Teams come from Team plans (see app-subscription): the account whose email has a seat is a member.
+/* Profile and team settings: the name teammates see, how changes are saved, and your teams (app-teams). The team you
+ * work in is chosen in the title bar (app-team-select).
  */
 "use strict"
 {
     webui.define('app-account', {
-        preload: 'app:store button flex paper input-text switch alert link',
+        preload: 'app:store app:teams button flex paper input-text switch alert link',
         constructor() {
             this._unsubs = [];
         },
@@ -48,11 +48,10 @@
             const t = this;
             const ts = window.taskStory;
             const render = t._render = {};
-            let session, teams;
+            let session;
             try {
                 session = await ts.session();
                 if (!session.profile) return;
-                teams = await ts.api.request('GET', 'teams');
             } catch (ex) {
                 if (render === t._render) t.replaceChildren(webui.create('webui-alert', { variant: 'danger', show: '', text: ts.message(ex) }));
                 return;
@@ -83,41 +82,13 @@
             mineCol.appendChild(saveRow);
             frag.appendChild(mine);
 
-            // Current team
-            const [current, currentCol] = t.section('Current Team', 'Projects, problems, solutions, and stories belong to the current team. Tasks always stay private to you.');
-            const select = document.createElement('select');
-            select.setAttribute('aria-label', 'Current team');
-            // Full-size, in the page's font and colors, rather than a small browser default.
-            Object.assign(select.style, { font: 'inherit', fontSize: '1rem', color: 'inherit', background: 'var(--color-background)', border: '1px solid currentColor', borderRadius: '4px', padding: '0.35em 0.5em', maxWidth: '24rem' });
-            [{ id: '', name: 'Personal space (no team)' }].concat(teams).forEach(team => {
-                const o = document.createElement('option');
-                o.value = team.id;
-                o.innerText = team.name;
-                select.appendChild(o);
-            });
-            select.value = session.team ? session.team.id : '';
-            select.addEventListener('change', () => t.act(() => ts.setSession({ teamId: select.value }), 'Current team changed.'));
-            currentCol.appendChild(select);
-            frag.appendChild(current);
-
             // Teams
-            const [teamsBox, teamsCol] = t.section('Teams', 'Teams come from Team plans. The owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.');
-            if (!teams.length) teamsCol.appendChild(webui.create('p', { text: 'You are not on a team yet.' }));
-            teams.forEach(team => { teamsCol.appendChild(t.teamCard(team)); });
-            teamsCol.appendChild(webui.create('webui-link', { href: '/account/subscription', text: 'See your plan and seats in My Subscription' }));
+            const [teamsBox, teamsCol] = t.section('Teams', 'Projects, problems, solutions, and stories belong to the team you work in, which you choose at the top of the page. Tasks always stay private to you.');
+            teamsBox.id = 'teams';
+            teamsCol.appendChild(webui.create('app-teams'));
             frag.appendChild(teamsBox);
 
             t.replaceChildren(frag);
-        },
-        teamCard(team) {
-            const card = webui.create('webui-paper', { elevation: '10', class: 'pa-2' });
-            const col = webui.create('webui-flex', { column: '', gap: '1' });
-            col.appendChild(webui.create('h3', { class: 'my-0', text: team.name }));
-            const who = team.isOwner ? 'You own this team' : `Owner: ${team.ownerName || 'unknown'}`;
-            col.appendChild(webui.create('span', { class: 'f-small', text: `${who} · ${team.members} member${team.members === 1 ? '' : 's'}` }));
-            if (!team.active) col.appendChild(webui.create('span', { class: 'f-small', text: 'The Team plan is not active, so the team\'s items are read only until it is.' }));
-            card.appendChild(col);
-            return card;
         }
     });
 }

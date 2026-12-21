@@ -11,7 +11,7 @@ const SHARE = join(ROOT_FILES, 'img', 'share.png');
 
 async function open(page, route) {
     await page.goto(route);
-    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex');
+    await expect.poll(() => page.evaluate(() => window.taskStory?.workspace?.profile?.name ?? null)).toBe('Alex');
 }
 
 async function settle(page) {

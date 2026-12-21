@@ -48,7 +48,7 @@ export async function prepare(page, route) {
         return;
     }
     if (!isAppPage(route)) return;
-    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex');
+    await expect.poll(() => page.evaluate(() => window.taskStory?.workspace?.profile?.name ?? null)).toBe('Alex');
     if (route === '/dashboard') await showWork(page);
     const name = shownItem[route];
     if (name) {

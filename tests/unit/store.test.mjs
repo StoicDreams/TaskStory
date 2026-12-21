@@ -36,9 +36,8 @@ async function server(page) {
             /** Puts the owner on the Team plan with a team called Core, where they and the members work. Answers its id. */
             const team = (owner, ...members) => {
                 server.setPlan(owner.id, 'team');
-                owner.api('POST', 'subscription/name', { name: 'Core' });
-                const teamId = owner.api('GET', 'teams')[0].id;
-                members.forEach(name => { owner.api('POST', 'subscription/seat/create', { name, email: `${name}@Example.com` }); });
+                const teamId = owner.api('POST', 'teams/create', { name: 'Core' })[0].id;
+                members.forEach(name => { owner.api('POST', 'subscription/seat/create', { teamId, name, email: `${name}@Example.com` }); });
                 return teamId;
             };
             const join = (who, teamId) => { who.api('GET', 'session'); return who.api('POST', 'session', { teamId }); };
@@ -340,7 +339,7 @@ test.describe('app-simulated-api', () => {
             const own = sam.add('solution', 'Own plan', sam.add('problem', 'Own').id);
             for (let i = 0; i < limit; i++) out.lastOwn = sam.add('task', `Mine ${i}`, own.id).name;
             out.over = sam.add('task', 'One more', own.id);
-            alex.api('DELETE', 'subscription/seat', { seatId: alex.api('GET', 'subscription/seats')[1].seatId });
+            alex.api('DELETE', 'subscription/seat', { seatId: alex.api('GET', 'subscription/seats', { teamId: alex.api('GET', 'teams')[0].id })[1].seatId });
             out.after = alex.item(problem.id).story;
             out.published = alex.api('POST', 'story/publish', { problemId: problem.id }).story.name;
             return out;
@@ -381,18 +380,19 @@ test.describe('app-simulated-api', () => {
         expect(result).toEqual([['bug', 'blocked'], ['bug', 'needsdesign']]);
     });
 
-    test('a Team plan has a team with seats, which is read only while the plan is off', async ({ page }) => {
+    test('a Team plan has teams with seats, which are read only while the plan is off', async ({ page }) => {
         await server(page);
         const result = await page.evaluate(() => {
             const { server, person, team, join } = window.start();
             const [erik, karina] = [person('Erik'), person('Karina')];
-            const seat = email => erik.api('POST', 'subscription/seat/create', { name: 'Karina', email });
-            const out = { free: erik.api('GET', 'subscription').currentKey, nameOnFree: erik.api('POST', 'subscription/name', { name: 'Core' }), seatOnFree: seat('karina@example.com') };
+            let teamId = '';
+            const seat = email => erik.api('POST', 'subscription/seat/create', { teamId, name: 'Karina', email });
+            const out = { free: erik.api('GET', 'subscription').currentKey, nameOnFree: erik.api('POST', 'teams/create', { name: 'Core' }), seatOnFree: seat('karina@example.com') };
             server.setPlan(erik.id, 'team');
             out.noTeam = seat('karina@example.com');
-            const teamId = team(erik);
+            teamId = team(erik);
             out.badSeat = seat('nope');
-            out.seats = seat('Karina@Example.com').map(s => [s.name, s.email, s.isActive, s.isRemoveable]);
+            out.seats = seat('Karina@Example.com').map(s => [s.name, s.email, s.isActive, s.isRemoveable, s.hasJoined]);
             out.notYet = karina.api('POST', 'session', { teamId });
             join(erik, teamId);
             erik.add('project', 'Alpha');
@@ -409,16 +409,101 @@ test.describe('app-simulated-api', () => {
         expect(result.free).toBe('');
         expect(result.nameOnFree).toBe('error 403: A team needs a Team plan.');
         expect(result.seatOnFree).toBe('error 403: Seats are only available on Team plans.');
-        expect(result.noTeam).toBe('error 409: Name your team first.');
+        expect(result.noTeam).toBe('error 404: Team not found.');
         expect(result.badSeat).toBe('error 400: An email is required.');
-        expect(result.seats).toEqual([['Erik', '', false, false], ['Karina', 'k***@e***.com', false, true]]);
+        expect(result.seats).toEqual([['Erik', '', false, false, true], ['Karina', 'k***@e***.com', false, true, false]]);
         expect(result.notYet).toBe('error 403: You are not a member of that team.');
-        expect(result.karina).toMatchObject({ name: 'Core', isOwner: false, ownerName: 'Erik', members: 2, active: true });
+        expect(result.karina).toMatchObject({ name: 'Core', isOwner: false, ownerName: 'Erik', members: 2, active: true, transferTo: '', offeredToMe: false });
         expect(result.karinaSees).toEqual(['Alpha']);
         expect(result.used).toBe(2);
         expect(result.lapsed).toMatch(/^error 403: This team's subscription is not active/);
         expect(result.stillThere).toEqual(['Alpha']);
         expect(result.renewed).toBe('Beta');
+    });
+
+    test('one Team plan bills each person once across its teams, to whoever owned a team when it was used', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { server, person, team, join } = window.start();
+            const [alex, sam, kim] = [person('Alex'), person('Sam'), person('Kim')];
+            const first = team(alex, 'Sam');
+            const second = alex.api('POST', 'teams/create', { name: 'Beta' }).find(t => t.name === 'Beta').id;
+            alex.api('POST', 'subscription/seat/create', { teamId: second, name: 'Sam', email: 'sam@example.com' });
+            const out = { dupe: alex.api('POST', 'subscription/seat/create', { teamId: first, name: 'Sam again', email: 'SAM@example.com' }) };
+            join(alex, first);
+            join(sam, first);
+            join(sam, second);
+            out.used = alex.api('GET', 'subscription').currentSeats;
+            // Kim takes the second team over, and uses it.
+            alex.api('POST', 'subscription/seat/create', { teamId: second, name: 'Kim', email: 'kim@example.com' });
+            join(kim, second);
+            const kimSeat = alex.api('GET', 'subscription/seats', { teamId: second }).find(s => s.name === 'Kim').seatId;
+            alex.api('POST', 'teams/transfer', { teamId: second, seatId: kimSeat });
+            server.setPlan(kim.id, 'team');
+            out.accepted = kim.api('POST', 'teams/accept', { teamId: second }).find(t => t.id === second);
+            // Alex keeps a seat with no address, which still finds their account.
+            out.alexAgain = kim.api('POST', 'subscription/seat/create', { teamId: second, name: 'Alex', email: 'alex@example.com' });
+            join(sam, second);
+            join(alex, second);
+            out.kimUsed = kim.api('GET', 'subscription').currentSeats;
+            out.alexStill = alex.api('GET', 'subscription').currentSeats;
+            // A deleted team's use is still billed.
+            kim.api('DELETE', 'team', { teamId: second });
+            out.kimAfter = kim.api('GET', 'subscription').currentSeats;
+            server.sellPlans();
+            out.kimBilled = kim.api('POST', 'billing/checkout', { plan: 'team', interval: 'month' }).quantity;
+            return out;
+        });
+        expect(result.dupe).toBe('error 409: That email already has a seat.');
+        expect(result.used).toBe(2);
+        expect(result.accepted).toMatchObject({ isOwner: true, transferTo: '', offeredToMe: false });
+        expect(result.alexAgain).toBe('error 409: That email already has a seat.');
+        // Sam and Alex, since Kim took it over. Kim's own use was before, when it was Alex's.
+        expect(result.kimUsed).toBe(2);
+        expect(result.alexStill).toBe(3);
+        // With no team left, the month is still billed for its use.
+        expect(result.kimAfter).toBe(2);
+        expect(result.kimBilled).toBe(2);
+    });
+
+    test('taking over a team on a yearly plan needs the seats it adds and their price as quoted, then charges for them', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { server, person, team, join } = window.start();
+            const [alex, sam, kim] = [person('Alex'), person('Sam'), person('Kim')];
+            const teamId = team(alex, 'Sam', 'Kim');
+            join(sam, teamId);
+            join(kim, teamId);
+            server.sellPlans();
+            server.pay(kim.api('POST', 'billing/checkout', { plan: 'team', interval: 'year' }).customData.myfi_checkout);
+            server.endTrial(kim.id);
+            const kimSeat = alex.api('GET', 'subscription/seats', { teamId }).find(s => s.name === 'Kim').seatId;
+            alex.api('POST', 'teams/transfer', { teamId, seatId: kimSeat });
+            const out = { quote: kim.api('GET', 'teams/accept', { teamId }), paidBefore: kim.api('GET', 'billing').subscription.paidSeats };
+            out.unquoted = kim.api('POST', 'teams/accept', { teamId });
+            // The owner adds someone while Kim looks at the quote.
+            alex.api('POST', 'subscription/seat/create', { teamId, name: 'Lee', email: 'lee@example.com' });
+            out.stale = kim.api('POST', 'teams/accept', { teamId, seats: `${out.quote.seatsAdded}`, seatPrice: `${out.quote.seatPrice}` });
+            out.wrongPrice = kim.api('POST', 'teams/accept', { teamId, seats: '3', seatPrice: '1' });
+            out.unchanged = kim.api('GET', 'teams')[0];
+            const quote = kim.api('GET', 'teams/accept', { teamId });
+            out.requote = quote.seatsAdded;
+            out.accepted = kim.api('POST', 'teams/accept', { teamId, seats: `${quote.seatsAdded}`, seatPrice: `${quote.seatPrice}` })[0];
+            out.seats = kim.api('GET', 'subscription/seats', { teamId }).map(s => s.name);
+            out.paidAfter = kim.api('GET', 'billing').subscription.paidSeats;
+            return out;
+        });
+        expect(result.quote).toMatchObject({ seatsAdded: 2, seatPrice: 49.9 });
+        expect(result.quote.charge).toBeGreaterThan(0);
+        expect(result.paidBefore).toBe(1);
+        expect(result.unquoted).toMatch(/^error 409: Taking over this team now adds 2 seats to your yearly plan/);
+        expect(result.stale).toMatch(/^error 409: Taking over this team now adds 3 seats/);
+        expect(result.wrongPrice).toMatch(/^error 409: /);
+        expect(result.unchanged).toMatchObject({ isOwner: false, offeredToMe: true });
+        expect(result.requote).toBe(3);
+        expect(result.accepted).toMatchObject({ isOwner: true, offeredToMe: false });
+        expect(result.seats).toEqual(['Kim', 'Sam', 'Lee', 'Alex']);
+        expect(result.paidAfter).toBe(4);
     });
 
     test('the free plan limits new items, and a paid plan removes the limits', async ({ page }) => {

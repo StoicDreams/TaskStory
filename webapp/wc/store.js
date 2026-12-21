@@ -324,6 +324,13 @@
 
     const taskStory = {
         types, statuses, statusOf, isFinished, tags, isTeamPlan, filter, keep, on, emit, toMarkdown, renderMarkdown, ApiError, myfi,
+        /** The session of the app page open now, for the title bar's team picker, or null on other pages. */
+        workspace: null,
+        /** Tells the title bar and pages which page is open, with its session, or null when none is. */
+        setWorkspace(session) {
+            taskStory.workspace = session || null;
+            emit('workspace', taskStory.workspace);
+        },
         // The API in use. Components keep the one they started with, so a late save never lands in the other mode.
         get api() { return mode.api; },
         get isDemo() { return mode !== appMode; },

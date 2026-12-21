@@ -1,5 +1,6 @@
 /* Wraps every app page. Guests see a sign-in prompt, people who are new to Task Story choose the name their teammates see,
- * and everyone else sees a strip with their name and team, then the page itself.
+ * and everyone else sees the page itself, with the team they work in chosen in the title bar (app-team-select). The demo
+ * also has a strip saying it is one.
  * <app-workspace view="dashboard|manager|account|subscription" type="problem"></app-workspace>
  * <app-workspace view="dashboard" demo></app-workspace> is open to everyone, with sample data kept in the page's memory.
  * Sign-in is their Stoic Dreams account's (MyFi).
@@ -24,10 +25,12 @@
         },
         reconnected() {
             this.listen();
+            this.render();
         },
         disconnected() {
             this._unsubs.forEach(fn => { fn(); });
             this._unsubs = [];
+            window.taskStory.setWorkspace(null);
         },
         listen() {
             const t = this;
@@ -39,6 +42,7 @@
             const ts = window.taskStory;
             if (!t._demo && !webui.isSignedIn) {
                 ts.signedOut();
+                ts.setWorkspace(null);
                 t.show('guest', () => t.guest());
                 return;
             }
@@ -57,7 +61,7 @@
                 return;
             }
             if (t._demo) t.renderDemoStrip();
-            else t.renderStrip(session);
+            ts.setWorkspace(session);
             t.show('ready', () => t.ready());
         },
         // Replaces the content only when the state changes, so pages keep their unsaved edits.
@@ -116,7 +120,7 @@
         ready() {
             const t = this;
             const view = t.getAttribute('view');
-            const els = [t._strip];
+            const els = t._strip ? [t._strip] : [];
             if (view === 'dashboard') {
                 els.push(webui.create('app-dashboard'));
             } else if (view === 'account') {
@@ -166,18 +170,5 @@
             reset.addEventListener('click', () => webui.dialog.confirm('Start the demo over? Your changes to it are lost.', () => { ts.resetDemo(); }));
             t._strip.append(text, reset, webui.create('webui-button', { theme: 'primary', 'start-icon': 'rocket', text: 'Start Your Own', href: '/dashboard' }));
         },
-        renderStrip(session) {
-            const t = this;
-            if (!t._strip) {
-                t._strip = webui.create('webui-flex', { class: 'mb-2', gap: '2', align: 'center', wrap: '', justify: 'flex-end' });
-                t._stripText = webui.create('span', { class: 'f-small' });
-                t._strip.appendChild(t._stripText);
-                const link = webui.create('a', { href: '/account', class: 'f-small', text: 'Profile and teams' });
-                link.style.marginLeft = '0.75em';
-                t._strip.appendChild(link);
-            }
-            const team = session.team ? `Team: ${session.team.name}${session.team.active ? '' : ' (subscription not active, read only)'}` : 'Personal space (no team)';
-            t._stripText.innerText = `Signed in as ${session.profile.name} · ${team}`;
-        }
     });
 }

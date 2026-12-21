@@ -18,7 +18,7 @@ export async function openSampleTeam(page) {
     await page.goto('/dashboard');
     // The first page of each test loads every component cold, and with several workers at once that can take
     // well over the default 5 seconds.
-    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex · Team: Acme Web', { timeout: 30000 });
+    await expect.poll(() => page.evaluate(() => window.taskStory?.workspace?.team?.name ?? null), { timeout: 30000 }).toBe('Acme Web');
 }
 
 /** Opens an item from a board's list, and waits until it shows. */

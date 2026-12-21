@@ -77,11 +77,13 @@
 	<link rel="preload" as="script" href="/wc/plans.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/team-select.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alerts.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app-config.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/data.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/drawer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/dropdown.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/feedback.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/flex.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/icon.min.js" crossorigin="anonymous" />
@@ -95,7 +97,7 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/toggle-icon.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="e46519555d">
+	<meta name="webui-prerender" content="de94c3c7fe">
 </head>
 
 <body>
@@ -135,6 +137,7 @@
 			<h1 data-subscribe="page-title:innerHTML">Task Story Plans &amp; Pricing</h1>
 			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
 			<webui-flex grow></webui-flex>
+			<app-team-select hidden></app-team-select>
 			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">
 				<p>You can also come <a href="https://discord.gg/5X4YSDFdHD">chat with us on the Stoic Dreams discord server.</a></p>
 			</webui-feedback>

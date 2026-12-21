@@ -2,10 +2,11 @@
  * localhost, which MyFi does not answer. Nothing it holds is sent or saved.
  * It takes the same paths and fields as the real endpoints, and answers the same way, so keep it in step with their SQL
  * functions (api_*_taskstory_* in the Databases repo).
- * Defines window.taskStorySimulated.createServer(), which answers { addUser, setPlan, sellPlans, pay, as }:
+ * Defines window.taskStorySimulated.createServer(), which answers { addUser, setPlan, sellPlans, pay, endTrial, as }:
  * addUser({ name, email }) makes an account and answers its id, setPlan(id, key, expires) grants it a plan, and
  * as(id).request(method, path, body) sends a request while signed in to it. Plans are for sale after sellPlans(), and
- * pay(checkoutId) is Paddle saying that a checkout was paid. No money is ever involved.
+ * pay(checkoutId) is Paddle saying that a checkout was paid, and endTrial(id) that a trial ended and was charged. No money is
+ * ever involved.
  */
 "use strict"
 {
@@ -41,6 +42,9 @@
         const users = new Map();
         const spaces = [];
         const seats = [];
+        // Each person's use of a team by month, as `{teamId} {month} {userId} {ownerId}`: who owned the team then is billed for
+        // it, so a team handed over is billed to each owner. It stays when the team is deleted. (The database keeps days, and a
+        // day's use stays with who owned the team when it was first used that day.)
         const seatUse = new Set();
         let items = [];
         let nextUser = 1;
@@ -60,6 +64,9 @@
         }
         const canUse = (userId, space) => !!space && (space.userId === userId || (space.isTeam && seats.some(s => s.spaceId === space.id && s.userId === userId)));
         const ownSpace = (userId, isTeam) => spaces.find(s => s.userId === userId && s.isTeam === isTeam);
+        const ownTeams = userId => spaces.filter(s => s.userId === userId && s.isTeam);
+        // A team the user owns, by its id.
+        const ownTeam = (userId, teamId) => spaces.find(s => s.id === teamId && s.isTeam && s.userId === userId) || fail(404, 'Team not found.');
         const spaceOf = item => spaces.find(s => s.id === item.spaceId);
         function addSpace(userId, isTeam, name) {
             const space = { id: webui.uuid(), userId, isTeam, name, quickTags: ['bug', 'blocked'] };
@@ -83,9 +90,13 @@
         }
         function useSeats(userId) {
             if (!users.get(userId).profile) return;
-            spaces.filter(s => s.isTeam && canUse(userId, s) && spacePlan(s)).forEach(s => { seatUse.add(`${s.id} ${month()} ${userId}`); });
+            spaces.filter(s => s.isTeam && canUse(userId, s) && spacePlan(s)).forEach(s => { seatUse.add(`${s.id} ${month()} ${userId} ${s.userId}`); });
         }
-        const usedThisMonth = space => Array.from(seatUse).filter(use => use.startsWith(`${space.id} ${month()} `));
+        // The people who used a team this month, by id.
+        const usedThisMonth = space => Array.from(new Set(Array.from(seatUse).filter(use => use.startsWith(`${space.id} ${month()} `)).map(use => +use.split(' ')[2])));
+        // The people who used a seat in any of an owner's teams this month, each once.
+        // By who owned each team when it was used, so teams handed over or deleted since still count.
+        const usedByOwner = userId => Array.from(new Set(Array.from(seatUse).map(use => use.split(' ')).filter(([, on, , owner]) => +owner === userId && on === month()).map(([, , user]) => +user)));
         const mask = email => email.replace(/^(.).*@(.).*(\.[^.]+)$/, '$1***@$2***$3');
 
         // What the API answers with ------------------------------------------------------
@@ -97,6 +108,8 @@
             return {
                 id: space.id, name: space.name, isOwner: space.userId === userId, ownerName: users.get(space.userId).profile?.name || '',
                 members: 1 + seats.filter(s => s.spaceId === space.id && s.userId).length, active: !!spacePlan(space),
+                transferTo: space.userId === userId && space.transferTo ? users.get(space.transferTo).profile?.name || '' : '',
+                offeredToMe: space.transferTo === userId,
             };
         }
         function sessionView(userId) {
@@ -110,21 +123,34 @@
         }
         function subscriptionView(userId) {
             const plan = planOf(userId);
-            const space = ownSpace(userId, true);
             const expires = plan.key ? users.get(userId).plan.expires : '';
             return {
-                name: space ? space.name : '', isActive: !!plan.key, subscriptionId: '', currentKey: plan.key, currentExpiration: expires,
-                renewalEnabled: !!plan.key && !expires, currentSeats: isTeamPlan(plan) && space ? usedThisMonth(space).length : 0,
+                isActive: !!plan.key, subscriptionId: '', currentKey: plan.key, currentExpiration: expires,
+                renewalEnabled: !!plan.key && !expires, currentSeats: isTeamPlan(plan) ? usedByOwner(userId).length : 0, teams: ownTeams(userId).length,
             };
         }
         // Billing, as the subscription schema and api_billing answer. Amounts are in cents.
         const TRIAL_DAYS = 30;
         const inDays = days => new Date(Date.now() + days * DAY).toISOString();
         const daysOf = interval => interval === 'year' ? 365 : 30;
+        // Each person counts once, however many of the owner's teams they are in.
         function seatsToBill(userId, interval) {
-            const space = ownSpace(userId, true);
-            if (!space) return 1;
-            return Math.max(1, interval === 'year' ? 1 + seats.filter(s => s.spaceId === space.id).length : usedThisMonth(space).length);
+            // A month is billed for its use, which stays when the teams are handed over or deleted.
+            if (interval !== 'year') return Math.max(1, usedByOwner(userId).length);
+            const teams = ownTeams(userId).map(s => s.id);
+            if (!teams.length) return 1;
+            // A person is known by their account once they joined, or by the address a seat was added with.
+            const accountOf = seat => seat.userId || Array.from(users).find(([, user]) => lower(user.email) === seat.email)?.[0];
+            const people = new Set(seats.filter(s => teams.includes(s.spaceId)).map(s => { const id = accountOf(s); return id ? `u${id}` : `e${s.email}`; }));
+            people.delete(`u${userId}`);
+            return 1 + people.size;
+        }
+        // An active yearly plan is paid for its seats: people beyond those are charged at once for the rest of the year,
+        // which the API's worker does within minutes.
+        const yearlySub = userId => { const sub = users.get(userId).sub; return sub?.interval === 'year' && sub.status === 'active' ? sub : null; };
+        function chargeYearlySeats(userId) {
+            const sub = yearlySub(userId);
+            if (sub) sub.quantity = Math.max(sub.quantity, seatsToBill(userId, 'year'));
         }
         function priced(userId, key, interval) {
             const plan = plans.find(p => p.key && p.key === key);
@@ -164,12 +190,48 @@
             const isNow = !isTrial && (interval !== sub.interval || total > priced(userId, sub.plan, sub.interval).total);
             return { when: 'now', quantity, total, dueNow: isNow ? total : 0, nextAt: isNow && interval !== sub.interval ? inDays(daysOf(interval)) : sub.nextAt };
         }
+        // Taking over a team offered to you. A yearly plan is paid for its seats, so a team that adds people to it is taken
+        // over only when the request names the seats added and their price as GET teams/accept quoted them. Without
+        // keep, it only answers what taking it over adds.
+        function takeOver(me, teamId, keep, agreedSeats, agreedPrice) {
+            const space = spaces.find(s => s.id === teamId && s.isTeam && s.transferTo === me);
+            const mine = space && seats.find(s => s.spaceId === space.id && s.userId === me);
+            if (!mine) fail(404, 'That team was not offered to you.');
+            const plan = planOf(me);
+            if (!isTeamPlan(plan)) fail(402, 'Taking over a team needs your own Team plan. Start one in My Subscription, then accept the team.');
+            if (ownTeams(me).length >= 25) fail(403, 'You can own up to 25 teams.');
+            // Your seat in it becomes the owner's before you, so it keeps as many seats.
+            if (plan.teamSize > 0 && 1 + seats.filter(s => s.spaceId === space.id).length > plan.teamSize) fail(403, `Your plan allows ${plan.teamSize} seats, and this team has more.`);
+            const before = { userId: space.userId, seats: seats.slice() };
+            seats.splice(seats.indexOf(mine), 1);
+            seats.push({ id: webui.uuid(), spaceId: space.id, name: (users.get(before.userId).profile?.name || 'Owner before').substring(0, 50), email: `owner:${before.userId}`, userId: before.userId });
+            Object.assign(space, { userId: me, transferTo: 0 });
+            const sub = yearlySub(me);
+            const added = sub ? Math.max(0, seatsToBill(me, 'year') - sub.quantity) : 0;
+            const agreed = added === 0 || (`${agreedSeats ?? ''}` === `${added}` && Number(agreedPrice) === plan.yearlyChargePerUser);
+            if (!keep || !agreed) {
+                seats.splice(0, seats.length, ...before.seats);
+                Object.assign(space, { userId: before.userId, transferTo: me });
+            }
+            if (keep && !agreed) fail(409, `Taking over this team now adds ${added} ${added === 1 ? 'seat' : 'seats'} to your yearly plan, at $${plan.yearlyChargePerUser.toFixed(2)} a year each. Look at the charge again before you accept.`);
+            if (keep) chargeYearlySeats(me);
+            return { added, plan, sub };
+        }
+        const teamList = userId => spaces.filter(s => s.isTeam && canUse(userId, s)).map(s => teamView(s, userId)).sort((a, b) => a.name.localeCompare(b.name));
+        function teamName(value) {
+            const name = `${value ?? ''}`.trim();
+            if (!name || !isLine(name, 100)) fail(400, 'Please enter a team name of at most 100 characters.');
+            return name;
+        }
         function seatList(space) {
             if (!space) return [];
             const used = usedThisMonth(space);
-            const isActive = userId => used.includes(`${space.id} ${month()} ${userId}`);
-            return [{ seatId: '', name: users.get(space.userId).profile?.name || 'Owner', email: '', isRemoveable: false, isActive: isActive(space.userId) }]
-                .concat(seats.filter(s => s.spaceId === space.id).map(s => ({ seatId: s.id, name: s.name, email: mask(s.email), isRemoveable: true, isActive: isActive(s.userId) })));
+            const isActive = userId => used.includes(userId);
+            return [{ seatId: '', name: users.get(space.userId).profile?.name || 'Owner', email: '', isRemoveable: false, hasJoined: true, isActive: isActive(space.userId) }]
+                .concat(seats.filter(s => s.spaceId === space.id).map(s => ({
+                    // An owner before keeps a seat with no address.
+                    seatId: s.id, name: s.name, email: s.email.startsWith('owner:') ? '' : mask(s.email), isRemoveable: true, hasJoined: !!s.userId, isActive: isActive(s.userId),
+                })));
         }
 
         const byId = id => items.find(i => i.id === id);
@@ -362,39 +424,76 @@
                 useSeats(me);
                 return sessionView(me);
             }],
-            'GET teams': [[], me => spaces.filter(s => s.isTeam && canUse(me, s)).map(s => teamView(s, me)).sort((a, b) => a.name.localeCompare(b.name))],
-
-            'GET subscription': [[], me => subscriptionView(me)],
-            'POST subscription/name': [['name'], (me, body) => {
-                const name = `${body.name}`.trim();
-                if (!name || !isLine(name, 100)) fail(400, 'Please enter a name of at most 100 characters for your subscription (Company | Team).');
+            'GET teams': [[], me => teamList(me)],
+            'POST teams/create': [['name'], (me, body) => {
+                const name = teamName(body.name);
                 if (!users.get(me).profile) fail(409, 'Choose your Task Story name first.');
                 if (!isTeamPlan(planOf(me))) fail(403, 'A team needs a Team plan.');
-                (ownSpace(me, true) || addSpace(me, true, name)).name = name;
-                return subscriptionView(me);
+                if (ownTeams(me).length >= 25) fail(403, 'You can own up to 25 teams.');
+                addSpace(me, true, name);
+                return teamList(me);
             }],
-            'GET subscription/seats': [[], me => seatList(ownSpace(me, true))],
-            'POST subscription/seat/create': [['name', 'email'], (me, body) => {
+            'POST teams/rename': [['teamId', 'name'], (me, body) => {
+                const name = teamName(body.name);
+                ownTeam(me, body.teamId).name = name;
+                return teamList(me);
+            }],
+            'DELETE team': [['teamId'], (me, { teamId }) => {
+                const space = ownTeam(me, teamId);
+                spaces.splice(spaces.indexOf(space), 1);
+                for (let at = items.length - 1; at >= 0; at--) if (items[at].spaceId === space.id) items.splice(at, 1);
+                for (let at = seats.length - 1; at >= 0; at--) if (seats[at].spaceId === space.id) seats.splice(at, 1);
+                users.forEach(user => { if (user.profile?.teamId === space.id) user.profile.teamId = ''; });
+                return teamList(me);
+            }],
+            'POST teams/transfer': [['teamId', 'seatId'], (me, { teamId, seatId }) => {
+                const space = ownTeam(me, teamId);
+                let member = 0;
+                if (hasText(seatId)) {
+                    member = seats.find(s => s.id === seatId && s.spaceId === space.id)?.userId;
+                    if (!member) fail(409, 'Only a member who has joined the team can take it over.');
+                }
+                space.transferTo = member;
+                return teamList(me);
+            }],
+            'GET teams/accept': [['teamId'], (me, { teamId }) => {
+                const { added, plan, sub } = takeOver(me, teamId, false);
+                const seatPrice = plan.yearlyChargePerUser;
+                const daysLeft = sub ? Math.max(0, (new Date(sub.nextAt) - Date.now()) / DAY) : 0;
+                return { seatsAdded: added, seatPrice, charge: Math.round(added * seatPrice * Math.min(1, daysLeft / 365) * 100) / 100, renewsAt: sub ? sub.nextAt : null };
+            }],
+            'POST teams/accept': [['teamId'], (me, { teamId, seats: agreedSeats, seatPrice }) => {
+                takeOver(me, teamId, true, agreedSeats, seatPrice);
+                return teamList(me);
+            }],
+
+            'GET subscription': [[], me => subscriptionView(me)],
+            'GET subscription/seats': [['teamId'], (me, { teamId }) => seatList(ownTeam(me, teamId))],
+            'POST subscription/seat/create': [['teamId', 'name', 'email'], (me, body) => {
                 const plan = planOf(me);
-                const space = ownSpace(me, true);
                 const name = `${body.name}`.trim();
                 const email = lower(body.email);
                 if (!isTeamPlan(plan)) fail(403, 'Seats are only available on Team plans.');
-                if (!space) fail(409, 'Name your team first.');
+                const space = ownTeam(me, body.teamId);
                 if (!name || !isLine(name, 50)) fail(400, 'Please enter a name of at most 50 characters for this seat.');
                 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'An email is required.');
-                if (seats.some(s => s.spaceId === space.id && s.email === email) || lower(users.get(me).email) === email) fail(409, 'That email already has a seat.');
+                // A seat is also found by the account that claimed it: the owner before a team was handed over has one with no address.
+                const taken = seats.some(s => s.spaceId === space.id && (s.email === email || (s.userId && lower(users.get(s.userId).email) === email)));
+                if (taken || lower(users.get(me).email) === email) fail(409, 'That email already has a seat.');
                 if (over(plan.teamSize, 1 + seats.filter(s => s.spaceId === space.id).length)) fail(403, `Your plan allows ${plan.teamSize} seats.`);
                 seats.push({ id: webui.uuid(), spaceId: space.id, name, email, userId: 0 });
+                chargeYearlySeats(me);
                 return seatList(space);
             }],
             'DELETE subscription/seat': [['seatId'], (me, { seatId }) => {
-                const space = ownSpace(me, true);
-                const at = seats.findIndex(s => s.id === seatId && space && s.spaceId === space.id);
+                const at = seats.findIndex(s => s.id === seatId && ownTeams(me).some(space => space.id === s.spaceId));
                 if (at < 0) fail(404, 'Seat not found.');
                 const [seat] = seats.splice(at, 1);
+                const space = spaces.find(s => s.id === seat.spaceId);
                 const profile = users.get(seat.userId)?.profile;
                 if (profile?.teamId === space.id) profile.teamId = '';
+                // Someone who left can't take the team over.
+                if (seat.userId && space.transferTo === seat.userId) space.transferTo = 0;
                 return seatList(space);
             }],
 
@@ -589,6 +688,10 @@
                 const isTrial = !user.hadTrial;
                 user.sub = { plan, interval, quantity, status: isTrial ? 'trialing' : 'active', nextAt: inDays(isTrial ? TRIAL_DAYS : daysOf(interval)), isEnding: false };
                 Object.assign(user, { hadTrial: true, plan: { key: plan, expires: '' } });
+            },
+            endTrial(userId) {
+                const sub = users.get(userId).sub;
+                Object.assign(sub, { status: 'active', nextAt: inDays(daysOf(sub.interval)) });
             },
             as(userId) {
                 return {

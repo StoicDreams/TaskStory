@@ -12,10 +12,14 @@ async function signIn(page) {
 
 // Opens a page as someone new to Task Story, in place of the sample team the app has on localhost.
 // Their server is kept as window.server, and their account's id as window.me.
+// Who the open app page is signed in as, and the team it works in, as the title bar's team picker has them.
+const signedInAs = page => page.evaluate(() => window.taskStory.workspace?.profile?.name ?? null);
+const workingIn = page => page.evaluate(() => window.taskStory.workspace && (window.taskStory.workspace.team?.name ?? 'Personal space'));
+
 async function openNew(page, route, name) {
     await signIn(page);
     await openPage(page, route);
-    await expect(page.locator('app-workspace')).toContainText('Signed in as Alex');
+    await expect.poll(() => signedInAs(page)).toBe('Alex');
     await page.evaluate(async who => {
         window.server = window.taskStorySimulated.createServer();
         window.me = window.server.addUser({ name: who, email: 'erik@example.com' });
@@ -28,7 +32,7 @@ async function openSignedIn(page, route, name = 'Erik') {
     const workspace = page.locator('app-workspace');
     await expect(workspace.getByLabel('Display name')).toHaveValue(name);
     await workspace.getByRole('button', { name: 'Start', exact: true }).click();
-    await expect(workspace).toContainText(`Signed in as ${name}`);
+    await expect.poll(() => signedInAs(page)).toBe(name);
 }
 
 async function api(page, method, path, body) {
@@ -63,7 +67,8 @@ test.describe('app-workspace', () => {
         await expect(workspace).toContainText('with at least one letter or digit');
         await name.fill('Erik');
         await workspace.getByRole('button', { name: 'Start', exact: true }).click();
-        await expect(workspace).toContainText('Signed in as Erik · Personal space (no team)');
+        await expect.poll(() => signedInAs(page)).toBe('Erik');
+        await expect.poll(() => workingIn(page)).toBe('Personal space');
         await expect(page.locator('app-dashboard')).toHaveCount(1);
     });
 
@@ -87,7 +92,7 @@ test.describe('app-workspace', () => {
         await expect(workspace).toContainText('Could not reach Task Story.');
         await page.evaluate(() => { window.offline = false; });
         await workspace.getByRole('button', { name: 'Try Again' }).click();
-        await expect(workspace).toContainText('Signed in as Erik');
+        await expect.poll(() => signedInAs(page)).toBe('Erik');
     });
 
     test('someone who signs in after another person sees their own session', async ({ page }) => {
@@ -100,7 +105,7 @@ test.describe('app-workspace', () => {
         });
         await expect(page.locator('app-workspace')).toContainText('Sign in with your Stoic Dreams account');
         await page.evaluate(() => webui.setData('session-user-role', 1));
-        await expect(page.locator('app-workspace')).toContainText('Signed in as Karina');
+        await expect.poll(() => signedInAs(page)).toBe('Karina');
     });
 
     test('the dashboard guide and the Markdown guide are tabs in the Help bubble', async ({ page }) => {
@@ -578,8 +583,8 @@ const joinTeam = page => page.evaluate(async () => {
     const { server, me } = window;
     server.setPlan(me, 'team');
     const mine = server.as(me);
-    mine.call('POST', 'subscription/name', { name: 'Core' });
-    mine.call('POST', 'subscription/seat/create', { name: 'Karina', email: 'karina@example.com' });
+    const teamId = mine.call('POST', 'teams/create', { name: 'Core' })[0].id;
+    mine.call('POST', 'subscription/seat/create', { teamId, name: 'Karina', email: 'karina@example.com' });
     const karina = server.as(server.addUser({ name: 'Karina', email: 'karina@example.com' }));
     karina.call('GET', 'session');
     karina.call('POST', 'profile', { name: 'Karina', saveMode: 'explicit' });
@@ -595,21 +600,168 @@ test.describe('app-account', () => {
         await account.getByLabel('Display name').fill('Erik G');
         await account.getByRole('button', { name: 'Save Name' }).click();
         await expect(account).toContainText('Your owner tag is person:erikg.');
-        await expect(page.locator('app-workspace')).toContainText('Signed in as Erik G');
+        await expect.poll(() => signedInAs(page)).toBe('Erik G');
         await account.getByRole('radio', { name: 'Save automatically' }).click();
         await expect.poll(async () => (await api(page, 'GET', 'session')).profile).toEqual({ name: 'Erik G', saveMode: 'auto', ownerTag: 'person:erikg' });
     });
 
-    test('lists your teams and switches between them', async ({ page }) => {
+    test('lists your teams, and the title bar switches between them', async ({ page }) => {
         await openSignedIn(page, '/account');
+        const picker = page.locator('app-team-select');
+        await expect(picker).toBeVisible();
         await joinTeam(page);
         const account = page.locator('app-account');
         await expect(account).toContainText('You own this team · 2 members');
-        await account.getByLabel('Current team').selectOption({ label: 'Core' });
-        await expect(page.locator('app-workspace')).toContainText('Team: Core');
+        await expect(picker.locator('option')).toHaveText(['Personal space', 'Core']);
+        await picker.getByRole('combobox').click();
+        await picker.getByRole('option', { name: 'Core' }).click();
+        await expect(picker.getByRole('combobox')).toHaveText('Core');
+        await expect.poll(() => workingIn(page)).toBe('Core');
+        await expect.poll(() => api(page, 'GET', 'session').then(s => s.team?.name)).toBe('Core');
         await page.evaluate(() => { window.server.setPlan(window.me, ''); return window.taskStory.sessionChanged(); });
-        await expect(page.locator('app-workspace')).toContainText('subscription not active, read only');
-        await expect(account).toContainText('items are read only');
+        await expect(account).toContainText('read only until it is');
+    });
+
+    test('keeps the last team chosen when the choices come faster than they save', async ({ page }) => {
+        await openSignedIn(page, '/account');
+        await joinTeam(page);
+        const picker = page.locator('app-team-select');
+        await expect(picker.locator('option')).toHaveText(['Personal space', 'Core']);
+        // Saving the session waits until the test lets it go on.
+        await page.evaluate(() => {
+            const api = window.taskStory.api;
+            const request = api.request;
+            window.held = [];
+            api.request = (method, path, body) => method === 'POST' && path === 'session'
+                ? new Promise(resolve => { window.held.push(() => resolve(request(method, path, body))); })
+                : request(method, path, body);
+        });
+        await picker.getByRole('combobox').click();
+        await picker.getByRole('option', { name: 'Core' }).click();
+        await expect.poll(() => page.evaluate(() => window.held.length)).toBe(1);
+        await picker.getByRole('combobox').click();
+        await picker.getByRole('option', { name: 'Personal space' }).click();
+        await expect(picker.getByRole('combobox')).toHaveText('Personal space');
+        // Let each save finish as it comes.
+        await expect.poll(async () => {
+            await page.evaluate(() => { while (window.held.length) window.held.shift()(); });
+            return api(page, 'GET', 'session').then(s => s.team?.name ?? 'Personal space');
+        }).toBe('Personal space');
+        await expect.poll(() => workingIn(page)).toBe('Personal space');
+        await expect(picker.getByRole('combobox')).toHaveText('Personal space');
+    });
+
+    test('makes, renames, and deletes teams, and adds and removes seats by email', async ({ page }) => {
+        await openSignedIn(page, '/account');
+        const teams = page.locator('app-teams');
+        await expect(teams).toContainText('Making a team needs a Team plan');
+        await page.evaluate(() => { window.server.setPlan(window.me, 'team', '2099-01-31T12:00:00Z'); return window.taskStory.sessionChanged(); });
+        await teams.getByLabel('Company | Team').fill('Core');
+        await teams.getByRole('button', { name: 'Create Team' }).click();
+        const seats = teams.getByRole('list', { name: 'Seats in Core' });
+        await expect(seats).toContainText('Erik');
+        await teams.getByLabel('Company | Team').fill('Beta');
+        await teams.getByRole('button', { name: 'Create Team' }).click();
+        await expect(teams.getByRole('list', { name: 'Seats in Beta' })).toBeVisible();
+        await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
+        await expect(teams.locator('webui-alert[variant="danger"]')).toContainText('Please enter a name of at most 50 characters for this seat.');
+        const core = teams.locator('webui-paper').filter({ has: seats });
+        await core.getByLabel('Seat name').fill('Karina');
+        await core.getByLabel('Seat email').fill('karina@example.com');
+        await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
+        await expect(seats).toContainText('Karina');
+        // Only a masked address ever comes back.
+        await expect(seats).not.toContainText('karina@example.com');
+        await expect(seats).toContainText('not joined yet');
+        await teams.getByRole('button', { name: 'Remove Karina from Core' }).click();
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(seats).not.toContainText('Karina');
+        await core.getByLabel('Team name').fill('Core Team');
+        await teams.getByRole('button', { name: 'Save the name of Core' }).click();
+        await expect(teams.getByRole('list', { name: 'Seats in Core Team' })).toBeVisible();
+        await teams.getByRole('button', { name: 'Delete Beta' }).click();
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(teams.getByRole('list', { name: 'Seats in Beta' })).toHaveCount(0);
+        await expect.poll(async () => (await api(page, 'GET', 'teams')).map(t => t.name)).toEqual(['Core Team']);
+    });
+
+    test('hands a team to a member, who accepts it once they have their own Team plan', async ({ page }) => {
+        await openSignedIn(page, '/account');
+        await joinTeam(page);
+        const teams = page.locator('app-teams');
+        await teams.getByRole('button', { name: 'Offer Core to a member' }).click();
+        await expect(page.locator('webui-dialogs')).toContainText('Offer Core to Karina?');
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(teams).toContainText('You offered this team to Karina.');
+        // Karina opens Profile and Teams.
+        await page.evaluate(async () => {
+            window.taskStory.api.request = window.server.as(2).request;
+            await window.taskStory.sessionChanged();
+        });
+        await expect(teams).toContainText('Core, offered to you');
+        await expect(teams.getByRole('button', { name: 'Accept Core' })).toHaveCount(0);
+        await expect(teams.getByRole('link', { name: 'Start a Team Plan' })).toHaveAttribute('href', '/account/subscription');
+        await page.evaluate(() => { window.server.setPlan(2, 'team'); return window.taskStory.sessionChanged(); });
+        await teams.getByRole('button', { name: 'Accept Core' }).click();
+        await expect(teams.getByRole('list', { name: 'Seats in Core' })).toContainText('Erik');
+        await expect.poll(async () => (await api(page, 'GET', 'teams'))[0]).toMatchObject({ name: 'Core', isOwner: true, offeredToMe: false });
+    });
+
+    test('shows a member on a yearly plan what a team adds before they take it over, and shows it again when it changes', async ({ page }) => {
+        await openSignedIn(page, '/account');
+        await joinTeam(page);
+        const teams = page.locator('app-teams');
+        await teams.getByRole('button', { name: 'Offer Core to a member' }).click();
+        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
+        await expect(teams).toContainText('You offered this team to Karina.');
+        // Karina, on a yearly Team plan paid for one seat, opens Profile and Teams.
+        await page.evaluate(async () => {
+            const { server } = window;
+            server.sellPlans();
+            server.pay(server.as(2).call('POST', 'billing/checkout', { plan: 'team', interval: 'year' }).customData.myfi_checkout);
+            server.endTrial(2);
+            window.taskStory.api.request = server.as(2).request;
+            await window.taskStory.sessionChanged();
+        });
+        await teams.getByRole('button', { name: 'Accept Core' }).click();
+        const dialogs = page.locator('webui-dialogs');
+        await expect(dialogs).toContainText('Taking over Core adds 1 seat to your yearly plan, at $49.90 a year each.');
+        // The owner adds someone while Karina reads it.
+        await page.evaluate(() => {
+            const owner = window.server.as(window.me);
+            owner.call('POST', 'subscription/seat/create', { teamId: owner.call('GET', 'teams')[0].id, name: 'Lee', email: 'lee@example.com' });
+        });
+        await dialogs.getByRole('button', { name: 'Confirm' }).click();
+        await expect(dialogs).toContainText('Taking over Core adds 2 seats to your yearly plan');
+        expect((await api(page, 'GET', 'teams'))[0]).toMatchObject({ isOwner: false, offeredToMe: true });
+        await dialogs.getByRole('button', { name: 'Confirm' }).click();
+        await expect(teams.getByRole('list', { name: 'Seats in Core' })).toContainText('Erik');
+        await expect.poll(async () => (await api(page, 'GET', 'teams'))[0]).toMatchObject({ name: 'Core', isOwner: true, offeredToMe: false });
+        await expect.poll(async () => (await api(page, 'GET', 'billing')).subscription.paidSeats).toBe(3);
+    });
+
+    test('on a yearly plan, says what a seat costs beside the seat form, and asks before adding one beyond those paid for', async ({ page }) => {
+        await openSignedIn(page, '/account');
+        await page.evaluate(async () => {
+            const { server, me } = window;
+            server.sellPlans();
+            server.pay(server.as(me).call('POST', 'billing/checkout', { plan: 'team', interval: 'year' }).customData.myfi_checkout);
+            server.endTrial(me);
+            server.as(me).call('POST', 'teams/create', { name: 'Core' });
+            await window.taskStory.sessionChanged();
+        });
+        const teams = page.locator('app-teams');
+        await expect(teams).toContainText('Your yearly plan is paid for 1 seat across your teams, 1 taken.');
+        const core = teams.locator('webui-paper').filter({ has: teams.getByRole('list', { name: 'Seats in Core' }) });
+        await core.getByLabel('Seat name').fill('Karina');
+        await core.getByLabel('Seat email').fill('karina@example.com');
+        await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
+        const dialogs = page.locator('webui-dialogs');
+        await expect(dialogs).toContainText('adding them charges $49.90 a year for one more seat');
+        expect((await api(page, 'GET', 'subscription/seats', { teamId: (await api(page, 'GET', 'teams'))[0].id })).map(s => s.name)).toEqual(['Erik']);
+        await dialogs.getByRole('button', { name: 'Confirm' }).click();
+        await expect(teams.getByRole('list', { name: 'Seats in Core' })).toContainText('Karina');
+        await expect(teams).toContainText('Your yearly plan is paid for 2 seats across your teams, 2 taken.');
     });
 });
 
@@ -642,28 +794,16 @@ test.describe('app-subscription', () => {
         await expect(sub.getByRole('button', { name: /trial|Choose|Switch|Cancel/ })).toHaveCount(0);
     });
 
-    test('a Team plan names its team, then adds and removes seats by email', async ({ page }) => {
+    test('a Team plan says how many teams and people it covers, and links to managing them', async ({ page }) => {
         await openSignedIn(page, '/account/subscription');
         await page.evaluate(() => { window.server.setPlan(window.me, 'team', '2099-01-31T12:00:00Z'); return window.taskStory.sessionChanged(); });
         const sub = page.locator('app-subscription');
         await expect(sub).toContainText('You are on the Team plan. It is on until');
-        await expect(sub).toContainText('Name it to start adding seats.');
-        await expect(sub.getByLabel('Seat name')).toHaveCount(0);
-        await sub.getByLabel('Company | Team').fill('Core');
-        await sub.getByRole('button', { name: 'Save Name' }).click();
-        const seats = sub.getByRole('list', { name: 'Seats' });
-        await expect(seats).toContainText('Erik');
-        await sub.getByRole('button', { name: 'Add Seat' }).click();
-        await expect(sub.locator('webui-alert[variant="danger"]')).toContainText('Please enter a name of at most 50 characters for this seat.');
-        await sub.getByLabel('Seat name').fill('Karina');
-        await sub.getByLabel('Seat email').fill('karina@example.com');
-        await sub.getByRole('button', { name: 'Add Seat' }).click();
-        await expect(seats).toContainText('Karina');
-        // Only a masked address ever comes back.
-        await expect(seats).not.toContainText('karina@example.com');
-        await sub.getByRole('button', { name: 'Remove Karina from your seats' }).click();
-        await page.locator('webui-dialogs').getByRole('button', { name: 'Confirm' }).click();
-        await expect(seats).not.toContainText('Karina');
+        await expect(sub).toContainText('Make your first one in Profile and Teams');
+        await joinTeam(page);
+        await page.evaluate(() => { window.server.as(window.me).call('POST', 'teams/create', { name: 'Beta' }); return window.taskStory.sessionChanged(); });
+        await expect(sub).toContainText('Your Team plan covers your 2 teams.');
+        await expect(sub.getByRole('link', { name: 'Manage Teams and Seats' })).toHaveAttribute('href', '/account#teams');
     });
 });
 

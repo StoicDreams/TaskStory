@@ -86,9 +86,8 @@
         const as = name => server.as(on[name]);
         server.setPlan(on.Alex, 'team');
         people.forEach(({ name }) => { as(name).call('POST', 'profile', { name, saveMode: 'explicit' }); });
-        as('Alex').call('POST', 'subscription/name', { name: 'Acme Web' });
-        people.slice(1).forEach(person => { as('Alex').call('POST', 'subscription/seat/create', person); });
-        const teamId = as('Alex').call('GET', 'teams')[0].id;
+        const teamId = as('Alex').call('POST', 'teams/create', { name: 'Acme Web' })[0].id;
+        people.slice(1).forEach(person => { as('Alex').call('POST', 'subscription/seat/create', { teamId, ...person }); });
         people.forEach(({ name }) => {
             // Opening the app is what gives someone their seat.
             as(name).call('GET', 'session');
