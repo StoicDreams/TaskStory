@@ -148,7 +148,7 @@ async function siteResponse(url, record) {
 function globMatches(pattern, url) {
     if (typeof pattern === 'function') return pattern(new URL(url));
     if (pattern instanceof RegExp) return pattern.test(url);
-    const regex = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`);
+    const regex = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replaceAll('\u0000', '.*')}$`);
     return regex.test(url);
 }
 
@@ -174,7 +174,7 @@ function headerObject(headers) {
     const result = {};
     if (!headers) return result;
     const entries = typeof headers.forEach === 'function' && !Array.isArray(headers)
-        ? (() => { const list = []; headers.forEach((value, key) => list.push([key, value])); return list; })()
+        ? (() => { const list = []; headers.forEach((value, key) => { list.push([key, value]); }); return list; })()
         : Array.isArray(headers) ? headers : Object.entries(headers);
     for (const [key, value] of entries) result[key.toLowerCase()] = `${value}`;
     return result;
@@ -275,8 +275,11 @@ export async function openTab(record) {
         exposed: {},
         errors,
         record,
-        emit(event, value) { (listeners[event] || []).forEach(listener => listener(value)); },
-        on(event, listener) { (listeners[event] ||= []).push(listener); },
+        emit(event, value) { for (const listener of [...(listeners[event] || [])]) listener(value); },
+        on(event, listener) {
+            listeners[event] ||= [];
+            listeners[event].push(listener);
+        },
         route(pattern, handler) { env.routes.push({ pattern, handler }); },
         waitForEvent(event, predicate = () => true) {
             return new Promise(done => env.on(event, value => { if (predicate(value)) done(value); }));
@@ -361,12 +364,11 @@ export async function openTab(record) {
                 const attach = window.HTMLElement.prototype.attachInternals;
                 window.HTMLElement.prototype.attachInternals = function () {
                     const internals = attach.call(this);
-                    const host = this;
-                    internals.setFormValue ??= value => { host.__formValue = value; };
+                    internals.setFormValue ??= value => { this.__formValue = value; };
                     internals.setValidity ??= () => { };
                     // jsdom does not associate custom elements with their form, so the form is the one they sit in.
                     const nativeForm = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(internals), 'form')?.get;
-                    Object.defineProperty(internals, 'form', { configurable: true, get: () => nativeForm?.call(internals) || host.closest('form') });
+                    Object.defineProperty(internals, 'form', { configurable: true, get: () => nativeForm?.call(internals) || this.closest('form') });
                     return internals;
                 };
                 // The loader handles window errors itself, so they are reported from here, as in the browser harness.
@@ -401,6 +403,7 @@ export async function openTab(record) {
  * file, the harness, and every file it read, through its page or the site helpers.
  */
 export const test = base.extend({
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest only takes a destructured object here.
     baseURL: async ({}, use) => use(ORIGIN),
     page: async ({ task, skip, onTestFinished }, use) => {
         const cache = cacheFor(task.file.filepath);
@@ -435,6 +438,7 @@ export const test = base.extend({
 
 // Each test file imports this harness, so this runs once its tests are done: the file's results are saved, dropping
 // tests it no longer has.
+// biome-ignore lint/correctness/noEmptyPattern: Vitest only takes a destructured object here.
 afterAll(({}, file) => {
     if (file?.filepath) cacheFor(file.filepath).save(allTestNames(file.tasks));
 });

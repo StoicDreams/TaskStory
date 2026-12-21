@@ -19,7 +19,7 @@ const idl = (require => {
  * roots and slots) is hidden, display:none, visibility:hidden, a closed dialog, or a closed popover.
  */
 export function isShown(element) {
-    if (!element || !element.isConnected) return false;
+    if (!element?.isConnected) return false;
     let node = element;
     while (node) {
         if (node.nodeType === 1) {
@@ -105,7 +105,7 @@ function formDisabled(el) {
     const fieldset = el.closest('fieldset[disabled]');
     if (!fieldset) return false;
     const legend = fieldset.querySelector(':scope > legend');
-    return !(legend && legend.contains(el));
+    return !legend?.contains(el);
 }
 
 /** Installs the stand-ins on a jsdom window, before its scripts run. */
@@ -142,7 +142,7 @@ export function installStandIns(window) {
             this._ready = window.fetch(href).then(response => response.text()).then(code => {
                 vm.runInContext(code, this._context, { filename: href });
                 this._started = true;
-                this._queue.splice(0).forEach(data => this._deliver(data));
+                for (const data of this._queue.splice(0)) this._deliver(data);
             }).catch(error => {
                 const event = new window.ErrorEvent('error', { message: `${error.message}`, error });
                 this.onerror?.(event);
@@ -191,7 +191,7 @@ export function installStandIns(window) {
     canvasProto.getContext = function (type, ...rest) {
         if (type !== '2d') return getContext.call(this, type, ...rest);
         this.__context2d ??= new Proxy({ canvas: this, measureText: text => ({ width: `${text}`.length * 8, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }),
-            getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) }),
+            getImageData: (_x, _y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) }),
             createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) }),
             createLinearGradient: () => ({ addColorStop() { } }), createRadialGradient: () => ({ addColorStop() { } }), createPattern: () => ({}),
             getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), getLineDash: () => [], isPointInPath: () => false, isPointInStroke: () => false,
@@ -202,8 +202,8 @@ export function installStandIns(window) {
         });
         return this.__context2d;
     };
-    canvasProto.toDataURL = function () { return 'data:image/png;base64,'; };
-    canvasProto.toBlob = function (callback) { setTimeout(() => callback(new window.Blob([], { type: 'image/png' })), 0); };
+    canvasProto.toDataURL = () => 'data:image/png;base64,';
+    canvasProto.toBlob = callback => { setTimeout(() => callback(new window.Blob([], { type: 'image/png' })), 0); };
     // Nothing has a position, so nothing is found at a point.
     window.document.elementsFromPoint ??= () => [];
     window.document.elementFromPoint ??= () => null;
@@ -337,14 +337,14 @@ export function installStandIns(window) {
     window.URL.createObjectURL ??= (() => { let next = 0; return () => `blob:${window.location.origin}/object-${++next}`; })();
     window.URL.revokeObjectURL ??= () => { };
     const proto = window.Element.prototype;
-    proto.scrollIntoView ??= function () { };
-    proto.scrollTo ??= function () { };
-    proto.scrollBy ??= function () { };
+    proto.scrollIntoView ??= () => { };
+    proto.scrollTo ??= () => { };
+    proto.scrollBy ??= () => { };
     window.scrollTo = () => { };
     window.scrollBy = () => { };
-    proto.getAnimations ??= function () { return []; };
+    proto.getAnimations ??= () => [];
     // Animations finish at once: there is no time passing in a test's layout-free page.
-    proto.animate ??= function () {
+    proto.animate ??= () => {
         const animation = {
             playState: 'finished', currentTime: 0, effect: null, onfinish: null, oncancel: null,
             finished: Promise.resolve(), cancel() { }, finish() { }, play() { }, pause() { }, reverse() { }, commitStyles() { },

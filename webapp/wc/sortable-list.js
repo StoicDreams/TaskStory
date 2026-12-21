@@ -41,7 +41,7 @@
             t._list.addEventListener('dragend', ev => {
                 const li = ev.target.closest('li[data-id]');
                 if (li) li.classList.remove('dragging');
-                t._list.querySelectorAll('.over').forEach(el => el.classList.remove('over'));
+                t._list.querySelectorAll('.over').forEach(el => { el.classList.remove('over'); });
                 t._dragId = '';
             });
             t._list.addEventListener('dragover', ev => {

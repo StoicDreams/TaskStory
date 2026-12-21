@@ -17,7 +17,8 @@ async function server(page) {
             const ids = {};
             /** A person, whose calls answer with "error {status}: {message}" when refused. */
             const person = (name, hasProfile = true) => {
-                const id = ids[name] = server.addUser({ name, email: `${name}@example.com` });
+                const id = server.addUser({ name, email: `${name}@example.com` });
+                ids[name] = id;
                 const api = (method, path, body) => {
                     try { return server.as(id).call(method, path, body); } catch (ex) { return `error ${ex.status}: ${ex.message}`; }
                 };
@@ -37,7 +38,7 @@ async function server(page) {
                 server.setPlan(owner.id, 'team');
                 owner.api('POST', 'subscription/name', { name: 'Core' });
                 const teamId = owner.api('GET', 'teams')[0].id;
-                members.forEach(name => owner.api('POST', 'subscription/seat/create', { name, email: `${name}@Example.com` }));
+                members.forEach(name => { owner.api('POST', 'subscription/seat/create', { name, email: `${name}@Example.com` }); });
                 return teamId;
             };
             const join = (who, teamId) => { who.api('GET', 'session'); return who.api('POST', 'session', { teamId }); };

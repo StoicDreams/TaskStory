@@ -15,27 +15,21 @@ window.addEventListener('DOMContentLoaded', () => {
     const workerObject = new Object()
     const workerProxy = new Proxy(workerObject, {
         get(_,name) {
-            let func = webui.toSnake(name).replace(/-/g,'_');
-            return function(...args) {
-                let msg = { id: webui.uuid(), run: func, data: args };
-                return new Promise(async (resolve, reject) => {
-                    myWorker.postMessage(msg);
-                    let counter = 0;
-                    while (counter++ < 60000) {
-                        if (messages[msg.id]) {
-                            let result = messages[msg.id];
-                            delete messages[msg.id];
-                            if (result.ok) {
-                                resolve(result.msg);
-                            } else {
-                                reject(result.msg);
-                            }
-                            return;
-                        }
-                        await webui.wait(10);
+            const func = webui.toSnake(name).replace(/-/g,'_');
+            return async function(...args) {
+                const msg = { id: webui.uuid(), run: func, data: args };
+                myWorker.postMessage(msg);
+                let counter = 0;
+                while (counter++ < 60000) {
+                    if (messages[msg.id]) {
+                        const result = messages[msg.id];
+                        delete messages[msg.id];
+                        if (result.ok) return result.msg;
+                        throw result.msg;
                     }
-                    reject('Message never returned');
-                });
+                    await webui.wait(10);
+                }
+                throw 'Message never returned';
             }
         }
     })

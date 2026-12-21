@@ -17,12 +17,12 @@
             this.load();
         },
         disconnected() {
-            this._unsubs.forEach(fn => fn());
+            this._unsubs.forEach(fn => { fn(); });
             this._unsubs = [];
         },
         listen() {
             const t = this;
-            t._unsubs.forEach(fn => fn());
+            t._unsubs.forEach(fn => { fn(); });
             t._unsubs = [window.taskStory.on('session', () => t.load())];
         },
         async load() {

@@ -33,7 +33,7 @@
             how.append(list);
             how.addEventListener('toggle', () => {
                 ts.keep.set('how', how.open ? 'open' : 'closed');
-                Object.values(t._boards).forEach(board => board.fit?.());
+                Object.values(t._boards).forEach(board => { board.fit?.(); });
             });
             t._boards = {};
             t._switch = webui.create('webui-switch', { label: 'Dashboard', class: 'mb-2', theme: 'info', options: tabs.map(tab => tab.label).join('|'), value: t.shown().label });

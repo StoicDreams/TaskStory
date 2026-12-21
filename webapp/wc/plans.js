@@ -57,7 +57,7 @@
                 return;
             }
             const frag = document.createDocumentFragment();
-            t._plans.forEach(plan => frag.appendChild(t.card(plan)));
+            t._plans.forEach(plan => { frag.appendChild(t.card(plan)); });
             t._list.replaceChildren(frag);
             t.renderState();
         },

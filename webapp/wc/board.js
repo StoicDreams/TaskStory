@@ -30,13 +30,13 @@
             this.load();
         },
         disconnected() {
-            this._unsubs.forEach(fn => fn());
+            this._unsubs.forEach(fn => { fn(); });
             this._unsubs = [];
         },
         listen() {
             const t = this;
             const ts = window.taskStory;
-            t._unsubs.forEach(fn => fn());
+            t._unsubs.forEach(fn => { fn(); });
             t._unsubs = [
                 ts.on('filter', () => t.load()),
                 ts.on('items', () => t.load()),
@@ -236,7 +236,7 @@
                 problem: i => {
                     const left = i.story.left.length + i.story.othersLeft;
                     const state = i.story.ready ? 'Story ready' : i.solutions.length ? `${plural(i.solutions.length, 'solution')}, ${left} left to finish` : 'No solutions yet';
-                    return [i.project && i.project.name, state, owner(i)].filter(Boolean).join(' · ');
+                    return [i.project?.name, state, owner(i)].filter(Boolean).join(' · ');
                 },
                 solution: i => [i.problem.name, i.tasks.length && plural(i.tasks.length, 'task'), owner(i)].filter(Boolean).join(' · '),
                 task: i => `${i.solution.name} · ${i.problem.name}`,

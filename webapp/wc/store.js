@@ -14,7 +14,7 @@
 {
     const TAG_MAX = 30;
 
-    const whFields = (subject, prompts) => [
+    const whFields = (prompts) => [
         { key: 'summary', label: 'Summary', prompt: prompts.summary },
         { key: 'who', label: 'Who', prompt: prompts.who },
         { key: 'what', label: 'What', prompt: prompts.what },
@@ -43,7 +43,7 @@
     const types = {
         problem: {
             key: 'problem', label: 'Problem', plural: 'Problems', icon: 'bullseye', prefix: 'problem:', shared: true, ownerOnly: true,
-            fields: whFields('problem', {
+            fields: whFields({
                 summary: 'Summarize the problem: something people struggle with, or a feature or goal the project should reach. Describe it from the user\'s side, never as the fix.',
                 who: 'Who is having this problem?',
                 what: 'What is the problem?',
@@ -70,7 +70,7 @@
         },
         project: {
             key: 'project', label: 'Project', plural: 'Projects', icon: 'folder', prefix: 'project:', shared: true,
-            fields: whFields('project', {
+            fields: whFields({
                 summary: 'Summarize project details here. Flesh out more details in the Who, What, Where, When, Why and How tabs.',
                 who: 'Who will benefit from this project?',
                 what: 'What is this project? What is the product it represents?',
@@ -365,7 +365,7 @@
         },
         // Turns API errors into a readable message for alerts.
         message(ex, fallback) {
-            if (ex && ex.message) return ex.message;
+            if (ex?.message) return ex.message;
             return fallback || 'Something went wrong.';
         },
     };

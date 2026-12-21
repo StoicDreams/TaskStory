@@ -85,9 +85,9 @@
         people.forEach(person => { on[person.name] = server.addUser(person); });
         const as = name => server.as(on[name]);
         server.setPlan(on.Alex, 'team');
-        people.forEach(({ name }) => as(name).call('POST', 'profile', { name, saveMode: 'explicit' }));
+        people.forEach(({ name }) => { as(name).call('POST', 'profile', { name, saveMode: 'explicit' }); });
         as('Alex').call('POST', 'subscription/name', { name: 'Acme Web' });
-        people.slice(1).forEach(person => as('Alex').call('POST', 'subscription/seat/create', person));
+        people.slice(1).forEach(person => { as('Alex').call('POST', 'subscription/seat/create', person); });
         const teamId = as('Alex').call('GET', 'teams')[0].id;
         people.forEach(({ name }) => {
             // Opening the app is what gives someone their seat.
@@ -102,7 +102,7 @@
             const problemId = add(problem.by, 'problem', problem, { projectId: projectIds[problem.project] });
             problem.solutions.forEach(solution => {
                 const solutionId = add(solution.by, 'solution', solution, { problemId });
-                (solution.tasks || []).forEach(task => setStatus(solution.by, add(solution.by, 'task', task, { solutionId }), task.status));
+                (solution.tasks || []).forEach(task => { setStatus(solution.by, add(solution.by, 'task', task, { solutionId }), task.status); });
                 setStatus(solution.by, solutionId, solution.status);
             });
             return problemId;

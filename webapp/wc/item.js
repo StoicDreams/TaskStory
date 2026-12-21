@@ -37,7 +37,7 @@
         },
         disconnected() {
             const t = this;
-            t._unsubs.forEach(fn => fn());
+            t._unsubs.forEach(fn => { fn(); });
             t._unsubs = [];
             // Leaving the page keeps what autosave had not saved yet.
             if (t._autosaveTimer) t.save(true);
@@ -45,7 +45,7 @@
         listen() {
             const t = this;
             const ts = window.taskStory;
-            t._unsubs.forEach(fn => fn());
+            t._unsubs.forEach(fn => { fn(); });
             t._unsubs = [
                 ts.on('items', detail => { if (!detail || detail.source !== t) t.refresh(); }),
                 ts.on('quick-tags', () => t.refresh()),
@@ -123,7 +123,7 @@
         async refresh() {
             const t = this;
             const { _item: item } = t;
-            if (!item || !item.id) return;
+            if (!item?.id) return;
             try {
                 const [latest, quick, projects] = await Promise.all([t._api.request('GET', 'item', { itemId: item.id }), t._api.request('GET', 'quicktags'), t.loadProjects(item.type)]);
                 if (t._item !== item) return;
@@ -325,7 +325,7 @@
                 const view = webui.create('webui-switch', { label: 'View', options: Object.keys(views).join('|'), value: Object.keys(views).find(key => views[key] === t.view()), theme: 'secondary' });
                 view.addEventListener('change', () => {
                     ts.keep.set('view', views[view.value]);
-                    Object.values(t._editors).forEach(ed => ed.setAttribute('view', t.view()));
+                    Object.values(t._editors).forEach(ed => { ed.setAttribute('view', t.view()); });
                 });
                 row.append(view);
             }
@@ -362,11 +362,10 @@
         // Rendering -------------------------------------------------------------
         render(fillText) {
             const t = this;
-            const ts = window.taskStory;
             const item = t._item;
             const c = t.config();
             const show = (el, on) => { el.style.display = on ? '' : 'none'; };
-            t._saved.forEach(el => show(el, !!item.id));
+            t._saved.forEach(el => { show(el, !!item.id); });
             show(t._deleteBtn, !!item.id && item.canEdit !== false);
             t.renderFilter();
             if (c.readOnly) return;
@@ -486,7 +485,7 @@
                 task: [['Your other tasks for this solution', item.others]],
             }[item.type];
             const frag = document.createDocumentFragment();
-            groups.filter(([, items]) => items && items.length).forEach(([title, items]) => {
+            groups.filter(([, items]) => items?.length).forEach(([title, items]) => {
                 const list = webui.create('app-sortable-list', { label: title, nosort: '' });
                 list.items = items.map(i => Object.assign({ id: i.id, label: i.name, mark: i.status === 'cancelled' ? 'done' : '', detail: i.type === 'task' ? '' : personName(i.owner) },
                     i.status ? { badge: ts.statusOf(i.status).label, theme: ts.statusOf(i.status).theme } : {}));
@@ -712,8 +711,8 @@
             const item = t._item;
             const label = t.config().label.toLowerCase();
             const under = {
-                project: item.problems && item.problems.length ? ' Its problems are kept, without a project.' : '',
-                problem: item.solutions && item.solutions.length ? ` Its ${plural(item.solutions.length, 'solution')} and all their tasks are deleted too.` : '',
+                project: item.problems?.length ? ' Its problems are kept, without a project.' : '',
+                problem: item.solutions?.length ? ` Its ${plural(item.solutions.length, 'solution')} and all their tasks are deleted too.` : '',
                 solution: ' Its tasks are deleted too, including any your teammates added.',
             }[item.type] || '';
             webui.dialog.confirm(webui.escapeHtml(`Delete the ${label} "${item.name}"?${under} This cannot be undone.`), async () => {
@@ -767,7 +766,7 @@
         },
         clearError() {
             const t = this;
-            if (!t._error || !t._error.hasAttribute('show')) return;
+            if (!t._error?.hasAttribute('show')) return;
             t._error.removeAttribute('show');
             t._error.innerText = '';
         }

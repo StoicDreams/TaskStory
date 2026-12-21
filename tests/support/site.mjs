@@ -53,7 +53,7 @@ async function downloadLiveCdn(url) {
             if (response.status() < 500 || attempt === LIVE_CDN_ATTEMPTS) {
                 return { status: response.status(), contentType: response.headers()['content-type'], body: await response.body() };
             }
-        } catch (error) {
+        } catch {
             if (attempt === LIVE_CDN_ATTEMPTS) return null;
         }
         await new Promise(resolve => setTimeout(resolve, 250 * attempt));
@@ -218,7 +218,7 @@ export async function unfinishedLoading(page) {
                 observer.disconnect();
                 resolve();
             });
-            contents.forEach(el => observer.observe(el));
+            for (const el of contents) observer.observe(el);
         });
         return contents
             .filter(el => el.isConnected && el.hasAttribute('visible') && !el.classList.contains('loaded'))

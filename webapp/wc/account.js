@@ -18,12 +18,12 @@
             this.render();
         },
         disconnected() {
-            this._unsubs.forEach(fn => fn());
+            this._unsubs.forEach(fn => { fn(); });
             this._unsubs = [];
         },
         listen() {
             const t = this;
-            t._unsubs.forEach(fn => fn());
+            t._unsubs.forEach(fn => { fn(); });
             t._unsubs = [window.taskStory.on('session', () => t.render())];
         },
         // Each change answers with the new session, which shows the page again.
@@ -103,7 +103,7 @@
             // Teams
             const [teamsBox, teamsCol] = t.section('Teams', 'Teams come from Team plans. The owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.');
             if (!teams.length) teamsCol.appendChild(webui.create('p', { text: 'You are not on a team yet.' }));
-            teams.forEach(team => teamsCol.appendChild(t.teamCard(team)));
+            teams.forEach(team => { teamsCol.appendChild(t.teamCard(team)); });
             teamsCol.appendChild(webui.create('webui-link', { href: '/account/subscription', text: 'See your plan and seats in My Subscription' }));
             frag.appendChild(teamsBox);
 

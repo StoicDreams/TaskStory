@@ -34,6 +34,7 @@
         const now = () => new Date().toISOString();
         const month = () => now().substring(0, 7);
         const hasText = value => `${value ?? ''}`.trim() !== '';
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are refused, as the API refuses them.
         const isLine = (value, max) => value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
         const over = (limit, count) => limit > 0 && count >= limit;
 
@@ -82,7 +83,7 @@
         }
         function useSeats(userId) {
             if (!users.get(userId).profile) return;
-            spaces.filter(s => s.isTeam && canUse(userId, s) && spacePlan(s)).forEach(s => seatUse.add(`${s.id} ${month()} ${userId}`));
+            spaces.filter(s => s.isTeam && canUse(userId, s) && spacePlan(s)).forEach(s => { seatUse.add(`${s.id} ${month()} ${userId}`); });
         }
         const usedThisMonth = space => Array.from(seatUse).filter(use => use.startsWith(`${space.id} ${month()} `));
         const mask = email => email.replace(/^(.).*@(.).*(\.[^.]+)$/, '$1***@$2***$3');
@@ -223,7 +224,7 @@
         // The owner before the last change, while they still have a profile and can use the item's space.
         function returnTo(item) {
             const last = item.ownerChanges[item.ownerChanges.length - 1];
-            if (!last || !last.from || last.from === item.userId || !users.get(last.from)?.profile || !canUse(last.from, spaceOf(item))) return null;
+            if (!last?.from || last.from === item.userId || !users.get(last.from)?.profile || !canUse(last.from, spaceOf(item))) return null;
             return last.from;
         }
         function changeOwner(item, from, to, action) {
@@ -544,7 +545,7 @@
                 if (byId(item.parentId).userId !== me) fail(403, 'Only the owner can choose a solution for this problem. Take ownership of it first.');
                 requireActive(spaceOf(item));
                 if (item.status !== 'concept') fail(409, 'This solution is no longer a concept, so it can\'t be chosen.');
-                children(item.parentId).filter(s => s.status === 'concept').forEach(s => Object.assign(s, { status: s === item ? 'planned' : 'cancelled', updated: now() }));
+                children(item.parentId).filter(s => s.status === 'concept').forEach(s => { Object.assign(s, { status: s === item ? 'planned' : 'cancelled', updated: now() }); });
                 return view(item, me);
             }],
             'GET story/preview': [['problemId'], (me, { problemId }) => {

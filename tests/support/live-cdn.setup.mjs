@@ -28,7 +28,7 @@ async function download(path) {
             if (response.status < 500 || attempt === ATTEMPTS) {
                 return { status: response.status, contentType: response.headers.get('content-type'), body: Buffer.from(await response.arrayBuffer()) };
             }
-        } catch (error) {
+        } catch {
             if (attempt === ATTEMPTS) return null;
         }
         await new Promise(resolve => setTimeout(resolve, 500 * attempt));
@@ -79,7 +79,7 @@ export async function downloadFramework(dir) {
     const lists = {};
     for (const path of ['webui/components.json', 'icons/all.json']) {
         const file = await download(path);
-        if (!file || file.status !== 200) continue;
+        if (file?.status !== 200) continue;
         index[path] = save(dir, path, file);
         try { lists[path] = JSON.parse(file.body.toString('utf8').replace(/^﻿/, '')); } catch { }
     }

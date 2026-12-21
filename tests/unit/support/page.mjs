@@ -223,7 +223,10 @@ function pierceOne(root, selector) {
                     textChecks.push(el => pierce(el, inner).length > 0);
                 } else if (/[\s>+~]/.test(inner.trim()) || /:(visible|text-is|has-text|text|has)\b/.test(inner)) {
                     let matched = null;
-                    textChecks.push(el => !(matched ??= new Set(pierce(el.ownerDocument, inner))).has(el));
+                    textChecks.push(el => {
+                        matched ??= new Set(pierce(el.ownerDocument, inner));
+                        return !matched.has(el);
+                    });
                 } else {
                     at = end;
                     continue;
@@ -455,7 +458,7 @@ export class Locator {
             if (hasText !== undefined && !textMatches(normalize(renderedText(el)), hasText)) return false;
             if (hasNotText !== undefined && textMatches(normalize(renderedText(el)), hasNotText)) return false;
             if (has && !has.elements().some(inner => el.contains(inner) || el.shadowRoot?.contains(inner))) return false;
-            if (hasNot && hasNot.elements().some(inner => el.contains(inner) || el.shadowRoot?.contains(inner))) return false;
+            if (hasNot?.elements().some(inner => el.contains(inner) || el.shadowRoot?.contains(inner))) return false;
             if (visible !== undefined && isShown(el) !== visible) return false;
             return true;
         }), `${this._description} >> filter`);
@@ -967,7 +970,7 @@ export class Page {
     async waitForURL(target, { timeout = ACTION_TIMEOUT } = {}) {
         const matches = href => typeof target === 'function' ? target(new URL(href))
             : target instanceof RegExp ? target.test(href)
-                : new RegExp(`^${target.replace(/[.+^${}()|[\]\\?]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`).test(href);
+                : new RegExp(`^${target.replace(/[.+^${}()|[\]\\?]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replaceAll('\u0000', '.*')}$`).test(href);
         const deadline = Date.now() + timeout;
         while (!matches(this.window.location.href)) {
             if (Date.now() > deadline) throw new Error(`waitForURL timed out: ${target}, at ${this.window.location.href}`);

@@ -205,10 +205,10 @@ export function pageRoles(route) {
     const file = routeToFile(route);
     const text = existsSync(file) ? readText(file) : '';
     const content = text.replace(/<webui-data\b[^>]*>\s*<\/webui-data>/g, '').trim();
-    const navRole = parseInt(navItem(route)?.role) || 0;
+    const navRole = parseInt(navItem(route)?.role, 10) || 0;
     const allRestricted = /^<webui-restrict-to-role\b/.test(content) && /<\/webui-restrict-to-role>$/.test(content);
     if (navRole === 0 && !allRestricted) return 0;
-    const roles = [navRole, ...[...text.matchAll(/<webui-restrict-to-role\b[^>]*\brole="(-?\d+)"/g)].map(match => parseInt(match[1]))];
+    const roles = [navRole, ...[...text.matchAll(/<webui-restrict-to-role\b[^>]*\brole="(-?\d+)"/g)].map(match => parseInt(match[1], 10))];
     if (roles.includes(-1)) return -1;
     return roles.reduce((all, role) => all | role, 1);
 }
@@ -270,7 +270,7 @@ export function themeContrastProblems() {
     if (!existsSync(file)) return [];
     const vars = themeVariables(readFileSync(file, 'utf8'));
     const resolve = (value, depth = 0) => {
-        const m = value && value.match(/^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/);
+        const m = value?.match(/^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/);
         if (!m) return value;
         return depth > 10 ? null : resolve(vars[m[1]] ?? m[2], depth + 1);
     };

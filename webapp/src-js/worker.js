@@ -5,17 +5,17 @@ const AsyncFunction = (async () => { }).constructor;
 self.onmessage = async (msg) => {
     if (!msg.isTrusted) return;
     const { id, run, data } = msg.data;
-    let result = await processMessage(run, data);
-    let response = { id: id, message: result };
+    const result = await processMessage(run, data);
+    const response = { id: id, message: result };
     postMessage(response);
 };
 
 async function processMessage(run, data) {
     if (!run) return { ok: false, msg: 'Missing run' };
-    let proc = procs[run];
+    const proc = procs[run];
     if (typeof proc === 'function') {
         try {
-            if (proc.constructor == AsyncFunction) {
+            if (proc.constructor === AsyncFunction) {
                 return { ok: true, msg: await proc(...data) };
             } else {
                 return { ok: true, msg: proc(...data) };
@@ -25,6 +25,7 @@ async function processMessage(run, data) {
             return { ok: false, msg: ex };
         }
     }
+    return { ok: false, msg: `The worker has no function named ${run}` };
 }
 
 // Optional: Handle errors originating from the worker itself

@@ -26,12 +26,12 @@
             this.listen();
         },
         disconnected() {
-            this._unsubs.forEach(fn => fn());
+            this._unsubs.forEach(fn => { fn(); });
             this._unsubs = [];
         },
         listen() {
             const t = this;
-            t._unsubs.forEach(fn => fn());
+            t._unsubs.forEach(fn => { fn(); });
             t._unsubs = [window.taskStory.on('session', () => t.render())];
         },
         async render() {
@@ -66,7 +66,7 @@
             if (t._state === state) return;
             t._state = state;
             const frag = document.createDocumentFragment();
-            build().forEach(el => frag.appendChild(el));
+            build().forEach(el => { frag.appendChild(el); });
             t.replaceChildren(frag);
         },
         guest() {
