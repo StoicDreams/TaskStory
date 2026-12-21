@@ -141,19 +141,27 @@
                     subscriptionId: 'sub_simulated', plan: sub.plan, interval: sub.interval, status: sub.status,
                     trialEndsAt: sub.status === 'trialing' ? sub.nextAt : null, renewsAt: sub.isEnding ? null : sub.nextAt, endsAt: sub.isEnding ? sub.nextAt : null,
                     paidSeats: isTeam ? sub.quantity : 0, nextSeats: isTeam ? seatsToBill(userId, sub.interval) : 0,
+                    switchesTo: sub.switchesTo && !sub.isEnding ? { ...sub.switchesTo, at: sub.nextAt } : null,
                 } : null,
             };
         }
         const subscribed = userId => users.get(userId).sub || fail(409, 'You have no paid plan.');
-        // What changing plans does, and costs.
+        // What changing plans does, and costs. A yearly plan going monthly switches when its year ends.
         function planChange(userId, { plan, interval }) {
             const sub = subscribed(userId);
             if (sub.isEnding) fail(409, 'Your plan is set to end. Keep it before changing to another.');
             const { quantity, total } = priced(userId, plan, interval);
-            if (sub.plan === plan && sub.interval === interval) fail(409, 'You are already on that plan.');
             const isTrial = sub.status === 'trialing';
+            if (sub.plan === plan && sub.interval === interval) {
+                if (sub.switchesTo) return { when: 'stay' };
+                fail(409, 'You are already on that plan.');
+            }
+            if (!isTrial && sub.interval === 'year' && interval === 'month') {
+                if (sub.switchesTo?.plan === plan) fail(409, 'Your plan already switches to that one when its year ends.');
+                return { when: 'end', quantity, at: sub.nextAt };
+            }
             const isNow = !isTrial && (interval !== sub.interval || total > priced(userId, sub.plan, sub.interval).total);
-            return { quantity, total, dueNow: isNow ? total : 0, nextAt: isNow && interval !== sub.interval ? inDays(daysOf(interval)) : sub.nextAt };
+            return { when: 'now', quantity, total, dueNow: isNow ? total : 0, nextAt: isNow && interval !== sub.interval ? inDays(daysOf(interval)) : sub.nextAt };
         }
         function seatList(space) {
             if (!space) return [];
@@ -399,13 +407,19 @@
                 return { priceId: `pri_${plan}_${interval}`, quantity, trialDays: users.get(me).hadTrial ? 0 : TRIAL_DAYS, customData: { myfi_checkout: id }, customerId: '' };
             }],
             'POST billing/change/preview': [['plan', 'interval'], (me, body) => {
-                const { quantity, total, dueNow, nextAt } = planChange(me, body);
-                return { currency: 'USD', dueNow: `${dueNow}`, nextTotal: `${total}`, nextAt, seats: quantity };
+                const { when, quantity, total, dueNow, nextAt, at } = planChange(me, body);
+                if (when !== 'now') return { when, at, seats: quantity };
+                return { when, currency: 'USD', dueNow: `${dueNow}`, nextTotal: `${total}`, nextAt, seats: quantity };
             }],
             'POST billing/change': [['plan', 'interval'], (me, body) => {
-                const { quantity, nextAt } = planChange(me, body);
+                const { when, quantity, nextAt } = planChange(me, body);
                 const user = users.get(me);
-                Object.assign(user.sub, { plan: body.plan, interval: body.interval, quantity, nextAt });
+                if (when === 'end') user.sub.switchesTo = { plan: body.plan, interval: body.interval };
+                if (when !== 'now') {
+                    if (when === 'stay') user.sub.switchesTo = null;
+                    return { done: true };
+                }
+                Object.assign(user.sub, { plan: body.plan, interval: body.interval, quantity, nextAt, switchesTo: null });
                 user.plan = { key: body.plan, expires: '' };
                 return { done: true };
             }],

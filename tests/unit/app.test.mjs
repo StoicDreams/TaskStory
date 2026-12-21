@@ -720,6 +720,33 @@ test.describe('app-billing', () => {
         await expect(sub.locator('app-billing')).toContainText('you pay yearly for the seats in your plan, which has 1 now');
     });
 
+    test('switches a yearly plan to monthly when its year ends, or keeps it yearly', async ({ page }) => {
+        const sub = await openSelling(page);
+        // The trial is used up, so the yearly plan bought next is paid for.
+        await page.evaluate(async () => {
+            const api = window.taskStory.api;
+            window.server.pay((await api.request('POST', 'billing/checkout', { plan: 'solo-pro', interval: 'month' })).customData.myfi_checkout);
+            await api.request('POST', 'billing/cancel', { when: 'now' });
+            await window.taskStory.sessionChanged();
+        });
+        const toggle = sub.locator('app-plans webui-toggle-icon').getByRole('button');
+        await toggle.click();
+        await sub.getByRole('button', { name: 'Choose this plan: Team' }).click();
+        const billing = sub.locator('app-billing');
+        await expect(billing).toContainText('Your plan is paid until');
+        await toggle.click();
+        await sub.getByRole('button', { name: 'Switch to monthly: Team' }).click();
+        const dialog = page.locator('webui-dialogs');
+        await expect(dialog).toContainText('Switch to Team, paid monthly, on');
+        await expect(dialog).toContainText('Your yearly plan stays as it is until then');
+        await dialog.getByRole('button', { name: 'Confirm' }).click();
+        await expect(billing).toContainText('It then switches to Team, paid monthly');
+        await billing.getByRole('button', { name: 'Stay Yearly' }).click();
+        await expect(billing).not.toContainText('switches to');
+        await expect(billing).toContainText('It then renews for the seats in your plan');
+        await expect(billing.getByRole('button', { name: 'Stay Yearly' })).toHaveCount(0);
+    });
+
     test('cancels at the end, takes it back, then cancels at once', async ({ page }) => {
         const sub = await openSelling(page);
         const billing = sub.locator('app-billing');

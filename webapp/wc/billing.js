@@ -108,7 +108,19 @@
             return t.act(async api => {
                 const cost = await api.request('POST', 'billing/change/preview', choice);
                 const plan = t._plans.find(p => p.key === choice.plan);
+                if (cost.when === 'stay') return t.stayYearly();
                 const seats = window.taskStory.isTeamPlan(plan) ? ` for ${seatCount(cost.seats)}` : '';
+                // A yearly plan going monthly switches when its year ends, so nothing paid for the year is lost.
+                if (cost.when === 'end') {
+                    const seatsThen = seats && ', for the seats used in the month before';
+                    webui.dialog.confirm(webui.escapeHtml(`Switch to ${plan.name}, paid monthly, on ${day(cost.at)}? Your yearly plan stays as it is until then, and your first monthly payment is that day${seatsThen}.`), () => {
+                        t.act(async () => {
+                            await api.request('POST', 'billing/change', choice);
+                            await t.changed(`Your plan switches to ${plan.name}, paid monthly, on ${day(cost.at)}.`);
+                        });
+                    });
+                    return;
+                }
                 const now = Number(cost.dueNow) > 0 ? `You pay ${money(cost.dueNow, cost.currency)} now.` : 'You pay nothing now.';
                 const next = cost.nextAt ? ` Your next payment is on ${day(cost.nextAt)}, currently ${money(cost.nextTotal, cost.currency)}.` : '';
                 webui.dialog.confirm(webui.escapeHtml(`Switch to ${plan.name}, paid ${choice.interval === 'year' ? 'yearly' : 'monthly'}${seats}? ${now}${next}`), () => {
@@ -117,6 +129,14 @@
                         await t.changed(`You are now on the ${plan.name} plan.`);
                     });
                 });
+            });
+        },
+        // Takes away the switch to monthly that a yearly plan was set to make.
+        stayYearly() {
+            const t = this;
+            return t.act(async api => {
+                await api.request('POST', 'billing/change', { plan: t._state.subscription.plan, interval: 'year' });
+                await t.changed('Your plan stays yearly.');
             });
         },
         // Offers both ways to cancel, with what each means.
@@ -173,6 +193,7 @@
                     await t.changed('Your plan goes on.');
                 }))
                 : t.button('Cancel Plan', 'danger', 'xmark', () => t.askCancel()));
+            if (sub.switchesTo && !sub.endsAt) t._actions.appendChild(t.button('Stay Yearly', 'shade', 'calendar', () => t.stayYearly()));
             col.append(t._actions, webui.create('p', { class: 'f-small my-0', text: 'Payments are processed by Paddle.com, our reseller.' }));
             paper.appendChild(col);
             t.replaceChildren(t._error, paper);
@@ -190,6 +211,11 @@
                 return isYearly
                     ? `${start} After it, you pay yearly for the seats in your plan, which has ${sub.nextSeats} now.`
                     : `${start} When it ends, you pay for the seats used in it, ${sub.nextSeats} so far, and then each month for the seats used.`;
+            }
+            if (sub.switchesTo) {
+                const to = this._plans.find(p => p.key === sub.switchesTo.plan);
+                const seats = window.taskStory.isTeamPlan(to) ? ', for the seats used in the month before' : '';
+                return `Your plan is paid until ${day(sub.renewsAt)}. It then switches to ${to?.name ?? sub.switchesTo.plan}, paid monthly, and your first monthly payment is that day${seats}.`;
             }
             if (!isTeam) return `Your next ${isYearly ? 'yearly' : 'monthly'} payment is on ${day(sub.renewsAt)}.`;
             return isYearly

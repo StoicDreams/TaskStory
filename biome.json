@@ -1,0 +1,24 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+	"files": {
+		"includes": ["**", "!**/*.min.js", "!**/*.min.css", "!**/node_modules", "!**/test-results", "!**/.test-cache", "!**/playwright-report", "!**/target", "!**/dist", "!**/pkg"]
+	},
+	"overrides": [
+		{
+			"includes": ["webapp/**/*.js"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noRedundantUseStrict": "off",
+						"noAssignInExpressions": "off"
+					},
+					"complexity": {
+						"noUselessLoneBlockStatements": "off",
+						"noUselessThisAlias": "off",
+						"useArrowFunction": "off"
+					}
+				}
+			}
+		}
+	]
+}
