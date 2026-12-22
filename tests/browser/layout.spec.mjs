@@ -48,20 +48,22 @@ for (const [name, size] of [['phone', PHONE], ['desktop', DESKTOP]]) {
     test(`app-dashboard opens and closes how work moves on a ${name}, from the keyboard too, and keeps it as it was left`, async ({ page }) => {
         await page.setViewportSize(size);
         await openPage(page, '/demo');
-        // The title at the end of the tabs opens it, and the one on the panel closes it. Only one can be reached at a time.
-        const title = page.locator('app-dashboard').getByRole('button', { name: 'How work moves through Task Story' });
+        // The title at the end of the tabs opens it, and the one on the panel closes it. Both show while one slides away, so
+        // each is found by whether it says the panel is open.
+        const how = expanded => page.locator('app-dashboard').getByRole('button', { name: 'How work moves through Task Story', expanded });
         const step = page.locator('app-dashboard').getByText('Define the problem.');
-        await expect(title).toHaveAttribute('aria-expanded', 'false');
+        await expect(how(false)).toBeVisible();
         await expect(step).toBeHidden();
-        await title.click();
+        await how(false).click();
         await expect(step).toBeVisible();
-        await expect(title).toHaveAttribute('aria-expanded', 'true');
-        await expect(title).toBeFocused();
-        await expect(title).toBeInViewport();
+        await expect(how(true)).toBeFocused();
+        await expect(how(true)).toBeInViewport();
+        await expect(how(false)).toBeHidden();
         await page.keyboard.press('Enter');
         await expect(step).toBeHidden();
-        await expect(title).toHaveAttribute('aria-expanded', 'false');
-        await expect(title).toBeFocused();
+        await expect(how(false)).toBeFocused();
+        await expect(how(false)).toBeInViewport();
+        await expect(how(true)).toBeHidden();
         await page.keyboard.press('Enter');
         await expect(step).toBeVisible();
         await page.getByRole('radio', { name: 'Projects' }).click();

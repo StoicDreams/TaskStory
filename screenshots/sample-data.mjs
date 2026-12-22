@@ -93,10 +93,11 @@ export async function stillPicture(target, options = {}) {
 /** Folds away how work moves, so a picture of the dashboard shows the work, and opens the problem with the most to see. */
 export async function showWork(page) {
     const dashboard = page.locator('app-dashboard');
-    // One title opens it and another closes it, and only the one in use can be seen.
-    const how = dashboard.getByRole('button', { name: 'How work moves through Task Story' });
-    if (await how.getAttribute('aria-expanded') === 'true') await how.click();
-    await expect(how).toHaveAttribute('aria-expanded', 'false');
+    // One title opens it and another closes it. Both show while one slides away, so each is found by what it says.
+    const how = expanded => dashboard.getByRole('button', { name: 'How work moves through Task Story', expanded });
+    await expect(how(false).or(how(true))).toBeVisible();
+    if (await how(true).isVisible()) await how(true).click();
+    await expect(how(true)).toBeHidden();
     await openItem(dashboard.locator('app-board').first(), /Checkout Timeouts/);
 }
 
