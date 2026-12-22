@@ -43,7 +43,7 @@
 		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
 		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
 	</script>
-	<link href="css/app.min.css?v=0186f0a739" rel="stylesheet" />
+	<link href="css/app.min.css?v=eadb707f8e" rel="stylesheet" />
 	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
 
 	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
@@ -74,6 +74,7 @@
 	<link rel="canonical" href="https://www.taskstory.com/pricing" />
 	<link rel="modulepreload" href="https://cdn.myfi.ws/js/mdparse.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/faq.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/plans.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
@@ -97,7 +98,7 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/toggle-icon.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="7da8c6e115">
+	<meta name="webui-prerender" content="42a99dcb84">
 </head>
 
 <body>
@@ -106,6 +107,7 @@
 		<div data-prerendered>
 <h2>Plans</h2>
 <h2>Questions</h2>
+
 <h3>What counts as a seat?</h3>
 <p>A seat is one person on your team besides you. You, the plan's owner, never take one. A seat is used when its person opens Task Story while signed in.</p>
 <h3>How are seats charged?</h3>
@@ -140,8 +142,8 @@
 			</button>
 			<h1 data-subscribe="page-title:innerHTML">Task Story Plans &amp; Pricing</h1>
 			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
-			<webui-flex grow></webui-flex>
 			<app-team-select hidden></app-team-select>
+			<webui-flex grow></webui-flex>
 			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">
 				<p>You can also come <a href="https://discord.gg/5X4YSDFdHD">chat with us on the Stoic Dreams discord server.</a></p>
 			</webui-feedback>

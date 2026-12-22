@@ -19,24 +19,10 @@
         connected() {
             const t = this;
             const ts = window.taskStory;
-            const how = webui.create('details', { class: 'mb-2' });
-            const kept = ts.keep.get('how');
-            // The work comes first. Everyone can open it, and it stays as they leave it.
-            how.open = kept === 'open';
-            how.append(webui.create('summary', { text: 'How work moves through Task Story' }));
-            const list = webui.create('ol', { class: 'my-1' });
-            steps.forEach(([title, text]) => {
-                const li = webui.create('li');
-                li.append(webui.create('strong', { text: title }), ` ${text}`);
-                list.append(li);
-            });
-            how.append(list);
-            how.addEventListener('toggle', () => {
-                ts.keep.set('how', how.open ? 'open' : 'closed');
-                Object.values(t._boards).forEach(board => { board.fit?.(); });
-            });
             t._boards = {};
-            t._switch = webui.create('webui-switch', { label: 'Dashboard', class: 'mb-2', theme: 'info', options: tabs.map(tab => tab.label).join('|'), value: t.shown().label });
+            // The work comes first. How it moves is there for everyone to open, and stays as they leave it.
+            const { opener, panel } = t.buildHow();
+            t._switch = webui.create('webui-switch', { label: 'Dashboard', tabs: '', theme: 'info', options: tabs.map(tab => tab.label).join('|'), value: t.shown().label });
             t._switch.addEventListener('change', () => {
                 const tab = tabs.find(x => x.label === t._switch.value);
                 if (tab === t.shown()) return;
@@ -44,8 +30,62 @@
                 t.render();
             });
             t._body = webui.create('div');
-            t.append(how, t._switch, t._body);
+            t.append(t._switch, opener, panel, t._body);
+            t.observeHow();
             t.render();
+        },
+        reconnected() {
+            // A move disconnects the observer, and connected does not run again.
+            this.observeHow();
+        },
+        disconnected() {
+            this._howObserver?.disconnect();
+        },
+        // The boards fill what is below the panel, so they are measured again as it opens and closes.
+        observeHow() {
+            const t = this;
+            t._howObserver ??= new ResizeObserver(() => { Object.values(t._boards).forEach(board => { board.fit?.(); }); });
+            if (t._how) t._howObserver.observe(t._how);
+        },
+        /**
+         * How work moves: a title at the end of the tabs' line. Opening it, the title slides down behind the line, then the
+         * panel slides down from under it with the title and steps. Closing does the reverse. app.css has the animation.
+         */
+        buildHow() {
+            const t = this;
+            const { keep } = window.taskStory;
+            const title = 'How work moves through Task Story';
+            const panel = t._how = webui.create('div', { class: 'app-how-panel', id: `how-${webui.uuid()}` });
+            const opener = webui.create('div', { class: 'app-how-opener' });
+            const button = expanded => webui.create('button', { type: 'button', class: 'app-how-title', 'aria-expanded': expanded, 'aria-controls': panel.id, text: title });
+            const open = button('false');
+            const close = button('true');
+            const show = isOpen => {
+                opener.classList.toggle('open', isOpen);
+                panel.classList.toggle('open', isOpen);
+            };
+            const change = isOpen => {
+                keep.set('how', isOpen ? 'open' : 'closed');
+                show(isOpen);
+                // The title that was clicked is hidden now, so focus goes to the one in its place.
+                (isOpen ? close : open).focus({ preventScroll: true });
+            };
+            open.addEventListener('click', () => change(true));
+            close.addEventListener('click', () => change(false));
+            const list = webui.create('ol');
+            steps.forEach(([name, text]) => {
+                const li = webui.create('li');
+                li.append(webui.create('strong', { text: name }), ` ${text}`);
+                list.append(li);
+            });
+            const content = webui.create('div', { class: 'app-how-content' });
+            content.append(close, list);
+            const clip = webui.create('div', { class: 'app-how-clip' });
+            clip.append(content);
+            panel.append(clip);
+            opener.append(open);
+            show(keep.get('how') === 'open');
+            return { opener, panel };
         },
         shown() {
             const kept = window.taskStory.keep.get('tab');

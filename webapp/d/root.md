@@ -6,7 +6,7 @@
 
 Task Story is project management for software teams that ship in short, continuous iterations. Define the problem first, try more than one solution, and publish a story of what shipped and what you dropped.
 
-<webui-flex gap="2" wrap>
+<webui-flex gap="8" wrap>
 <webui-button theme="primary" start-icon="rocket" href="/dashboard">Try It Free</webui-button>
 <webui-button theme="shade" start-icon="play" href="/demo">Try the Demo</webui-button>
 </webui-flex>
@@ -76,7 +76,7 @@ Task Story is made by Erik Gassler, the author of *CASE: Continuous Agile Softwa
 
 Task Story is the tool he built to work that way. Problems come before solutions, more than one idea gets tried, and every story keeps what shipped, what was dropped, and why. It is how we work at Stoic Dreams.
 
-<webui-flex gap="2" wrap>
+<webui-flex gap="8" wrap>
 <webui-button theme="shade" start-icon="book-open" href="/continuous-agile-software-engineering">How Task Story Uses CASE</webui-button>
 <webui-button theme="shade" start-icon="book" href="https://www.softwarestandards.dev/continuous-agile-software-engineering">Read about CASE</webui-button>
 <webui-button theme="shade" start-icon="cart" href="https://www.amazon.com/dp/B0C47LV1Y8">Get the Book</webui-button>
@@ -88,7 +88,7 @@ Task Story is the tool he built to work that way. Problems come before solutions
 
 The free Single Developer plan has the same workflow: problems, solutions, stories, tasks, and the dashboard. Use it for side projects, or to try the approach before bringing in your team. When you are ready, a Team plan adds the shared space.
 
-<webui-flex gap="2" wrap>
+<webui-flex gap="8" wrap>
 <webui-button theme="primary" start-icon="rocket" href="/dashboard">Try It Free</webui-button>
 <webui-button theme="shade" start-icon="play" href="/demo">Try the Demo</webui-button>
 <webui-button theme="shade" start-icon="tag" href="/pricing">See Plans</webui-button>

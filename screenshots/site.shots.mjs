@@ -9,6 +9,9 @@ import { dashboardPicture, openItem, pictureReady, stillPicture } from './sample
 const OUT = join(ROOT_FILES, 'img', 'screenshots');
 const SHARE = join(ROOT_FILES, 'img', 'share.png');
 
+// The Help bubble floats over the board's corner, and a picture of only the board would cut it in half.
+const NO_HELP = { style: 'webui-page-help { display: none !important; }' };
+
 async function open(page, route) {
     await page.goto(route);
     await expect.poll(() => page.evaluate(() => window.taskStory?.workspace?.profile?.name ?? null)).toBe('Alex');
@@ -47,14 +50,14 @@ test('screenshots for the public pages', async ({ page }) => {
             pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
         });
         await settle(page);
-        writeFileSync(join(OUT, 'problem.png'), await stillPicture(board));
+        writeFileSync(join(OUT, 'problem.png'), await stillPicture(board, NO_HELP));
     });
 
     await test.step('solutions', async () => {
         await open(page, '/solutions');
         await openItem(board, /Cache Cart Totals/);
         await settle(page);
-        writeFileSync(join(OUT, 'solutions.png'), await stillPicture(board));
+        writeFileSync(join(OUT, 'solutions.png'), await stillPicture(board, NO_HELP));
     });
 
     await test.step('publish', async () => {
@@ -74,7 +77,7 @@ test('screenshots for the public pages', async ({ page }) => {
         await openItem(board, /Login Emails Arrive Late/);
         await expect(board).toContainText('Send From Background Job');
         await settle(page);
-        writeFileSync(join(OUT, 'story.png'), await stillPicture(board));
+        writeFileSync(join(OUT, 'story.png'), await stillPicture(board, NO_HELP));
     });
 
     await test.step('share image', async () => {

@@ -43,7 +43,7 @@
 		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
 		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
 	</script>
-	<link href="css/app.min.css?v=0186f0a739" rel="stylesheet" />
+	<link href="css/app.min.css?v=eadb707f8e" rel="stylesheet" />
 	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
 
 	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
@@ -78,8 +78,10 @@
 	<link rel="preload" as="script" href="/wc/board.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/dashboard.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/form-row.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/item.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/markdown-editor.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/panel.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/plans.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="/wc/sortable-list.min.js" crossorigin="anonymous" />
@@ -113,7 +115,6 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-footer.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-help.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/paper.min.js" crossorigin="anonymous" />
-	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/quote.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/select.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/split-panes.min.js" crossorigin="anonymous" />
@@ -122,7 +123,7 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/switch.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/tabs.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/toggle-icon.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="c3cce7c59f">
+	<meta name="webui-prerender" content="21be8072dc">
 </head>
 
 <body>
@@ -145,8 +146,8 @@
 			</button>
 			<h1 data-subscribe="page-title:innerHTML">Profile and Teams</h1>
 			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
-			<webui-flex grow></webui-flex>
 			<app-team-select hidden></app-team-select>
+			<webui-flex grow></webui-flex>
 			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">
 				<p>You can also come <a href="https://discord.gg/5X4YSDFdHD">chat with us on the Stoic Dreams discord server.</a></p>
 			</webui-feedback>

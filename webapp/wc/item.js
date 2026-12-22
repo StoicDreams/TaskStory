@@ -117,7 +117,9 @@
             t._autosaveTimer = 0;
             t._item = null;
             t._savedJson = '';
-            t.replaceChildren(webui.create('p', { class: 'f-small pa-2', text: message || 'Choose an item to see it here.' }));
+            const empty = webui.create('div', { class: 'app-empty' });
+            empty.append(webui.create('webui-icon', { icon: 'list' }), webui.create('p', { class: 'my-0', text: message || 'Choose an item to see it here.' }));
+            t.replaceChildren(empty);
         },
         /** Reads the item again after something else changed, keeping any text not saved yet. */
         async refresh() {
@@ -187,7 +189,7 @@
             const c = t.config();
             t._editors = {};
             t._error = webui.create('webui-alert', { variant: 'danger' });
-            const col = webui.create('webui-flex', { column: '', gap: '2', class: 'pa-2' });
+            const col = webui.create('webui-flex', { column: '', gap: '12', class: 'pa-2' });
             if (c.readOnly) col.append(t.buildTitle(c), t._error, t.buildStory());
             else {
                 t._next = webui.create('div', { role: 'region', 'aria-label': 'Next step' });

@@ -4,7 +4,7 @@
 "use strict"
 {
     webui.define('app-account', {
-        preload: 'app:store app:teams button flex paper input-text switch alert link',
+        preload: 'app:store app:teams app:panel app:form-row button input-text switch alert',
         constructor() {
             this._unsubs = [];
         },
@@ -36,14 +36,6 @@
                 this.render();
             }
         },
-        section(title, note) {
-            const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3 mb-3' });
-            const col = webui.create('webui-flex', { column: '', gap: '2' });
-            col.appendChild(webui.create('h2', { class: 'my-0', text: title }));
-            if (note) col.appendChild(webui.create('p', { class: 'f-small', text: note }));
-            paper.appendChild(col);
-            return [paper, col];
-        },
         async render() {
             const t = this;
             const ts = window.taskStory;
@@ -61,34 +53,40 @@
             const frag = document.createDocumentFragment();
 
             // My profile
-            const [mine, mineCol] = t.section('My Profile', `Your owner tag is ${me.ownerTag}.`);
-            const nameRow = webui.create('webui-flex', { gap: '2', align: 'flex-end', wrap: '' });
-            const name = webui.create('webui-input-text', { label: 'Display name', maxlength: '50' });
+            const mine = webui.create('app-panel', { heading: 'My Profile', note: `Your owner tag is ${me.ownerTag}.` });
+            const name = webui.create('webui-input-text', { label: 'Display name', maxlength: '50', compact: '' });
             name.value = me.name;
             const rename = webui.create('webui-button', { theme: 'primary', text: 'Save Name' });
             rename.addEventListener('click', () => t.act(() => ts.saveProfile({ name: name.value, saveMode: me.saveMode }), 'Name saved.'));
+            const nameRow = webui.create('app-form-row');
             nameRow.append(name, rename);
-            mineCol.appendChild(nameRow);
-            mineCol.appendChild(webui.create('p', { class: 'f-small', text: 'Your teammates see this name. Changing it also changes the owner tag on the items you own.' }));
-            const saveRow = webui.create('webui-flex', { gap: '2', align: 'center', wrap: '' });
-            saveRow.appendChild(webui.create('span', { text: 'Saving:' }));
-            const saveMode = webui.create('webui-switch', { label: 'Saving', options: 'Save explicitly|Save automatically', value: me.saveMode === 'auto' ? 'Save automatically' : 'Save explicitly', theme: 'secondary' });
+            const saveMode = webui.create('webui-switch', { label: 'Saving', options: 'Save explicitly|Save automatically', value: me.saveMode === 'auto' ? 'Save automatically' : 'Save explicitly', theme: 'info' });
             saveMode.addEventListener('change', () => {
                 const mode = saveMode.value === 'Save automatically' ? 'auto' : 'explicit';
                 if (mode === me.saveMode) return;
                 t.act(() => ts.saveProfile({ name: me.name, saveMode: mode }), mode === 'auto' ? 'Changes now save automatically.' : 'Changes now save when you click Save.');
             });
-            saveRow.appendChild(saveMode);
-            mineCol.appendChild(saveRow);
-            frag.appendChild(mine);
+            const saving = webui.create('div');
+            saving.append(webui.create('p', { class: 'app-field-label', text: 'How your changes save' }), saveMode);
+            mine.append(nameRow, webui.create('p', { class: 'app-note', text: 'Your teammates see this name. Changing it also changes the owner tag on the items you own.' }), saving);
 
             // Teams
-            const [teamsBox, teamsCol] = t.section('Teams', 'Projects, problems, solutions, and stories belong to the team you work in, which you choose at the top of the page. Tasks always stay private to you.');
-            teamsBox.id = 'teams';
-            teamsCol.appendChild(webui.create('app-teams'));
-            frag.appendChild(teamsBox);
+            const teams = webui.create('section', { id: 'teams', 'aria-label': 'Teams' });
+            teams.appendChild(webui.create('app-teams'));
+            frag.append(mine, teams);
 
             t.replaceChildren(frag);
-        }
+        },
+        // Your profile beside your teams, and above them without the room.
+        shadowTemplate: `
+<div class="columns"><slot></slot></div>
+<style type="text/css">
+:host { display:block; container-type:inline-size; }
+.columns { display:grid; grid-template-columns:minmax(0, 1fr); gap:1.25rem; align-items:start; }
+@container (min-width: 68rem) {
+.columns { grid-template-columns:minmax(20rem, 1fr) minmax(0, 2fr); }
+}
+</style>
+`
     });
 }

@@ -66,20 +66,136 @@ webui-content>h3:not([theme]),
 }
 
 /* Running text stays near 75 characters wide, which is easier to read than the full width of a large screen. */
-webui-app>p,
-webui-app>ul,
-webui-app>ol,
-webui-content>p,
-webui-content>ul,
-webui-content>ol {
+webui-content>:is(p, ul, ol) {
 	max-width: 75ch;
+}
+
+/*
+ * Page width. A page of text is a centered column as wide as its text, and a page of cards or pictures a wider one.
+ * App pages (app-workspace) set their own: boards use the whole window, and settings a centered column.
+ */
+webui-app {
+	--page-width: 50rem;
+	--page-gutter: clamp(0.25rem, 2vw, 2rem);
+}
+
+webui-app:has(>app-hero, >app-plans, >webui-feature-requests) {
+	--page-width: 74rem;
+}
+
+/* The id matches nothing. It outweighs the framework's own margins for headings and text. */
+webui-app>:not(#none, [slot], app-workspace, webui-data) {
+	box-sizing: border-box;
+	width: calc(100% - 2 * var(--page-gutter));
+	max-width: var(--page-width);
+	margin-left: auto;
+	margin-right: auto;
+}
+
+/* Text keeps its own width inside the page's, and starts where the headings do. */
+webui-app>p:not([slot]) {
+	padding-left: 0;
+	padding-right: max(0px, min(100% - 2 * var(--page-gutter), var(--page-width)) - 75ch);
+}
+
+webui-app>app-workspace {
+	display: block;
+	padding-inline: var(--page-gutter);
+}
+
+webui-app>app-workspace:is([view="account"], [view="subscription"]) {
+	max-width: 80rem;
+	margin: 1.5rem auto 0;
+}
+
+/* The menu's links are plain: their place and icons say what they are, and hovering lights the row. */
+webui-nav webui-nav-link>a.navlink.navlink[href]:not([disabled], .disabled) {
+	text-decoration: none;
 }
 
 /* Search sits quietly in the header, so Sign In is its only orange button. */
 webui-site-search::part(bubble) {
-	background-color: transparent;
+	background-color: color-mix(in srgb, var(--color-background) 80%, var(--color-white));
 	color: var(--color-white);
 	box-shadow: inset 0 0 0 1px var(--color-line-strong);
+	font-size: 1rem;
+	padding: 0.45em 1em;
+}
+
+/* The home page's opening: centered, with a large heading that shrinks to fit a phone. */
+app-hero>h1 {
+	font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem);
+	line-height: 1.1;
+	letter-spacing: -0.025em;
+}
+
+app-hero[stacked]>:is(h1, p) {
+	justify-content: center;
+	text-align: center;
+}
+
+app-hero>p {
+	padding: 0;
+}
+
+/* The title bar. A long title is cut off rather than pushed under the buttons. */
+webui-app>header[slot="header"] {
+	align-items: center;
+	flex-wrap: nowrap;
+}
+
+webui-app>header[slot="header"]>h1 {
+	display: block;
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+webui-app>header[slot="header"]>:not(h1, webui-flex) {
+	flex-shrink: 0;
+}
+
+app-team-select webui-dropdown {
+	font-size: 0.95rem;
+}
+
+/* The email box in the footer is no wider than an address needs. */
+webui-newsletter {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 40rem;
+	margin-inline: auto;
+}
+
+@media (max-width: 600px) {
+	webui-app>header[slot="header"] {
+		flex-wrap: wrap;
+		font-size: 1rem;
+		gap: 0.5rem;
+	}
+
+	/* Room for the Search button, which is placed over the bar. */
+	webui-app>header[slot="header"]>webui-flex[grow] {
+		min-width: 2.75rem;
+	}
+
+	/* The title, and the team picker beside it, have a row of their own under the buttons, so neither is cut short. */
+	webui-app>header[slot="header"]>h1 {
+		order: 1;
+		flex: 1 1 60%;
+	}
+
+	webui-site-search::part(bubble) {
+		padding: 0.45em;
+	}
+
+	webui-app>header[slot="header"]>app-team-select {
+		order: 2;
+		max-width: 38%;
+	}
 }
 
 /* Cards are quiet panels: no colored top edge, and a tinted icon tile instead of a solid orange one. */
@@ -103,6 +219,430 @@ webui-card>header webui-avatar {
 webui-card>section,
 webui-card {
 	color: color-mix(in srgb, var(--color-white) 82%, var(--color-background));
+}
+
+/* The guides in the Help panel are read in a narrow column, so their headings are smaller than a page's. */
+webui-page-help webui-content {
+	padding: 0.25rem 1rem 1rem 1rem;
+}
+
+webui-page-help webui-content>h2:not([theme]) {
+	font-size: 1.15rem;
+	letter-spacing: 0;
+	margin: 1.5rem 0 0.4rem 0;
+	padding: 0;
+	background: none;
+}
+
+webui-page-help webui-content>h3:not([theme]) {
+	font-size: 1rem;
+	margin: 1rem 0 0.25rem 0;
+}
+
+webui-page-help webui-content>:is(p, ul, ol) {
+	margin-block: 0 0.75rem;
+	padding-inline-end: 0;
+	font-size: 0.95rem;
+	line-height: 1.55;
+}
+
+webui-page-help webui-content>p {
+	padding-inline: 0;
+}
+
+/* The dashboard's tabs, with the title of how work moves at the end of their line. */
+app-dashboard {
+	--how-title-time: 180ms;
+	--how-panel-time: 320ms;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+}
+
+app-dashboard>* {
+	margin-block: 0;
+}
+
+app-dashboard>webui-switch {
+	flex: 1 0 auto;
+}
+
+app-dashboard>div:last-child {
+	flex: 1 1 100%;
+	min-width: 0;
+	margin-top: 0.75rem;
+}
+
+.app-how-title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0;
+	font: inherit;
+	text-align: start;
+	color: inherit;
+	background: none;
+	border: none;
+	cursor: pointer;
+}
+
+.app-how-title:hover {
+	color: var(--color-white);
+}
+
+.app-how-title:focus-visible {
+	outline: var(--focus-outline);
+	outline-offset: -2px;
+}
+
+.app-how-title::before {
+	content: "";
+	border-block: 0.35em solid transparent;
+	border-inline-start: 0.6em solid currentColor;
+}
+
+.app-how-title[aria-expanded="true"]::before {
+	border-inline: 0.35em solid transparent;
+	border-block: 0.6em solid currentColor;
+	border-block-end: 0;
+}
+
+/* The tabs' line runs on under the title, which slides down out of sight behind it. */
+.app-how-opener {
+	display: flex;
+	overflow: clip;
+	color: var(--color-muted);
+	border-bottom: 1px solid var(--color-line-strong);
+}
+
+.app-how-opener>.app-how-title {
+	/* Closing, it comes back once the panel has gone. */
+	transition: transform var(--how-title-time) ease-out var(--how-panel-time), visibility 0s;
+}
+
+.app-how-opener.open>.app-how-title {
+	transform: translateY(100%);
+	visibility: hidden;
+	transition: transform var(--how-title-time) ease-in, visibility 0s var(--how-title-time);
+}
+
+/* The panel's bottom edge moves, and its content is held to that edge, so it slides out from under the line. */
+.app-how-panel {
+	display: grid;
+	flex: 1 1 100%;
+	min-width: 0;
+	grid-template-rows: 0fr;
+	visibility: hidden;
+	transition: grid-template-rows var(--how-panel-time) ease-in, visibility 0s var(--how-panel-time);
+}
+
+.app-how-panel.open {
+	grid-template-rows: 1fr;
+	visibility: visible;
+	transition: grid-template-rows var(--how-panel-time) ease-out var(--how-title-time), visibility 0s;
+}
+
+.app-how-clip {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	min-height: 0;
+	overflow: clip;
+}
+
+.app-how-content {
+	flex: none;
+	padding-block: 0.75rem 0.25rem;
+}
+
+.app-how-content>ol {
+	margin-block: 0.5rem 0;
+}
+
+/* On a phone the title has a row of its own under the tabs, which closes up as the title goes. */
+@media (max-width: 600px) {
+	.app-how-opener {
+		flex: 1 1 100%;
+		max-height: 3rem;
+		border-bottom: none;
+		transition: max-height var(--how-title-time) ease-out var(--how-panel-time);
+	}
+
+	.app-how-opener.open {
+		max-height: 0;
+		transition: max-height var(--how-title-time) ease-in;
+	}
+
+	.app-how-opener>.app-how-title {
+		padding-top: 0.75rem;
+	}
+
+	.app-how-opener.open>.app-how-title {
+		transform: translateY(-100%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	app-dashboard {
+		--how-title-time: 0s;
+		--how-panel-time: 0s;
+	}
+}
+
+/* Asks a guest to sign in, or someone new for their name. */
+.app-prompt {
+	max-width: 40rem;
+	margin: clamp(1rem, 8vh, 6rem) auto;
+}
+
+/* Says that this is the demo. */
+.app-demo-strip {
+	padding: 0.6rem 1rem;
+	background-color: color-mix(in srgb, var(--color-info) 14%, transparent);
+	border: 1px solid color-mix(in srgb, var(--color-info) 40%, transparent);
+	border-radius: var(--corners);
+}
+
+/* Settings pages: notes, field labels, and the parts of a panel (app-panel). */
+.app-note {
+	margin: 0;
+	padding: 0;
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--color-muted);
+}
+
+.app-field-label {
+	margin: 0 0 0.35rem 0;
+	padding: 0;
+	font-size: 0.875rem;
+}
+
+.app-lead {
+	margin: 0 0 1.25rem 0;
+	padding: 0;
+	font-size: 1.15rem;
+	font-weight: 600;
+}
+
+app-teams {
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+app-teams>webui-alert:not([show]) {
+	display: none;
+}
+
+.app-part {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.app-part:not(:first-child) {
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--color-line);
+}
+
+.app-part>h4 {
+	margin: 0;
+	font-size: 0.95rem;
+}
+
+.app-part-body {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.75rem;
+}
+
+.app-part-body>app-form-row {
+	align-self: stretch;
+}
+
+.app-split {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1.5rem;
+}
+
+.app-split>.app-note {
+	flex: 1 1 16rem;
+}
+
+.app-seat {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	padding: 0.6rem 0;
+}
+
+.app-seat:not(:last-child) {
+	border-bottom: 1px solid var(--color-line);
+}
+
+.app-seat-initial {
+	flex: 0 0 auto;
+	display: grid;
+	place-items: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 50%;
+	font-weight: 700;
+	background-color: color-mix(in srgb, var(--color-info) 28%, transparent);
+}
+
+.app-seat-who {
+	flex: 1 1 10rem;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+
+.app-pill {
+	padding: 0.15rem 0.6rem;
+	border: 1px solid var(--color-line-strong);
+	border-radius: 1rem;
+	font-size: 0.8rem;
+	color: var(--color-muted);
+}
+
+.app-pill.on {
+	border-color: transparent;
+	background-color: color-mix(in srgb, var(--color-success) 25%, transparent);
+	color: var(--color-white);
+}
+
+.app-panels {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+	gap: 1.25rem;
+}
+
+.app-panels>app-billing:not(:has(app-panel)) {
+	grid-column: 1 / -1;
+}
+
+.app-panels:not(:has(app-panel)) {
+	display: block;
+}
+
+.app-section-heading {
+	margin: 2.25rem 0 1rem 0;
+	font-size: 1.5rem;
+}
+
+/* Filters fold behind a button on a phone, and are always there on anything wider. */
+.app-board-filters {
+	display: none;
+}
+
+@media (max-width: 600px) {
+	.app-board-filters {
+		display: inline-flex;
+	}
+
+	.app-board-bar:not(.open)>.app-board-group:not(.app-board-show) {
+		display: none;
+	}
+
+	.app-board-show>.app-board-label {
+		display: none;
+	}
+}
+
+/*
+ * Tabs look like a folder's: plain names along the top edge of their panel, and the one shown is open to it, with an
+ * accent on top. They sit closer together as room runs out, so an item's tabs stay on one row.
+ */
+webui-tabs[theme] {
+	--theme-color: var(--color-line-strong);
+	container-type: inline-size;
+}
+
+webui-tabs::part(bar) {
+	position: relative;
+	z-index: 1;
+	flex-wrap: wrap;
+	gap: 0;
+	margin-bottom: -1px;
+	background: none;
+	border-radius: 0;
+}
+
+webui-tabs>webui-button[slot="tabs"] {
+	flex: 0 0 auto;
+	/* What an item's eight tabs leave of the row, shared between their sides. */
+	padding: 0.55rem clamp(0.45rem, calc((100cqi - 25.5rem) / 16), 0.95rem);
+	background: none;
+	color: var(--color-muted);
+	border: 1px solid transparent;
+	border-top-width: 3px;
+	border-radius: 6px 6px 0 0;
+	box-shadow: none;
+}
+
+webui-tabs>webui-button[slot="tabs"]:hover {
+	color: var(--color-white);
+	background-color: var(--color-hover);
+	filter: none;
+}
+
+webui-tabs>webui-button[slot="tabs"]:active {
+	transform: none;
+}
+
+webui-tabs>webui-button[slot="tabs"][aria-current] {
+	color: var(--color-white);
+	background: var(--color-background);
+	border-color: var(--color-info) var(--color-line-strong) var(--color-background);
+}
+
+webui-tabs>webui-button[slot="tabs"]:focus-visible {
+	outline-offset: -3px;
+}
+
+/* Too narrow for one row, as on a phone: only a tab on the last row could join the panel, so the one shown is underlined. */
+@container (max-width: 33rem) {
+	app-item webui-tabs>webui-button[slot="tabs"] {
+		padding: 0.45rem 0.7rem;
+		border-width: 0 0 3px;
+		border-radius: 0;
+	}
+
+	app-item webui-tabs>webui-button[slot="tabs"][aria-current] {
+		background: none;
+		border-color: var(--color-info);
+	}
+}
+
+/* An item's text stands clear of its tabs' border. */
+app-item webui-tabs>[slot="content"] {
+	box-sizing: border-box;
+	padding: 0.75rem 1rem;
+}
+
+/* What the item pane shows before an item is chosen. */
+.app-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem;
+	min-height: 16rem;
+	color: var(--color-muted);
+}
+
+.app-empty>webui-icon {
+	font-size: 2.5rem;
+	opacity: 0.6;
 }
 
 /* The board's toolbar: one row of labeled groups, with a line under it. */
@@ -170,12 +710,21 @@ app-item .markdown :is(h1, h2, h3, h4) {
 	margin: 1em 0 0.35em 0;
 }
 
-/* The CASE book's cover on the home page: book sized, with a shadow, beside the author note. */
+/* Pictures beside text stand off the page, whose color a screenshot shares. */
+webui-sideimage img {
+	border-radius: 4px;
+	box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 45%);
+}
+
+/* Its text's background is the page's color, and would cut off the shadow of a picture above it on a phone. */
+webui-sideimage>webui-flex>webui-paper {
+	background-color: transparent;
+}
+
+/* The CASE book's cover on the home page: book sized, beside the author note. */
 webui-sideimage.app-book img {
 	width: auto;
 	max-width: 100%;
 	max-height: 22rem;
 	margin: 0 auto;
-	border-radius: 4px;
-	box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 45%);
 }

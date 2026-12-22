@@ -93,8 +93,10 @@ export async function stillPicture(target, options = {}) {
 /** Folds away how work moves, so a picture of the dashboard shows the work, and opens the problem with the most to see. */
 export async function showWork(page) {
     const dashboard = page.locator('app-dashboard');
-    if (await dashboard.locator('details').evaluate(el => el.open)) await dashboard.locator('summary').click();
-    await expect(dashboard.locator('details')).not.toHaveAttribute('open');
+    // One title opens it and another closes it, and only the one in use can be seen.
+    const how = dashboard.getByRole('button', { name: 'How work moves through Task Story' });
+    if (await how.getAttribute('aria-expanded') === 'true') await how.click();
+    await expect(how).toHaveAttribute('aria-expanded', 'false');
     await openItem(dashboard.locator('app-board').first(), /Checkout Timeouts/);
 }
 

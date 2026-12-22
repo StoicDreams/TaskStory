@@ -5,7 +5,7 @@
 "use strict"
 {
     webui.define('app-subscription', {
-        preload: 'app:store app:plans app:billing button flex paper quote input-text alert',
+        preload: 'app:store app:plans app:billing app:panel button flex alert',
         constructor() {
             this._unsubs = [];
         },
@@ -60,48 +60,44 @@
             const { _status: status, _plan: plan } = t;
             const frag = document.createDocumentFragment();
             const until = status.currentExpiration ? ` It is on until ${new Date(status.currentExpiration).toLocaleDateString()}.` : '';
-            frag.appendChild(webui.create('webui-quote', { theme: until ? 'info' : 'success', class: 'pa-3', text: `You are on the ${plan.key ? '' : 'free '}${plan.name} plan.${until}` }));
+            frag.appendChild(webui.create('p', { class: 'app-lead', text: `You are on the ${plan.key ? '' : 'free '}${plan.name} plan.${until}` }));
             t._error = webui.create('webui-alert', { variant: 'danger' });
             frag.appendChild(t._error);
             const billing = webui.create('app-billing');
             billing.plans = t._plans;
             billing.state = t._billing;
-            frag.appendChild(billing);
-            if (window.taskStory.isTeamPlan(plan)) frag.appendChild(t.teamsPanel());
-            const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3 mt-3' });
-            const col = webui.create('webui-flex', { column: '', gap: '2' });
+            // Billing and the teams it pays for sit side by side when there is room.
+            const panels = webui.create('div', { class: 'app-panels' });
+            panels.appendChild(billing);
+            if (window.taskStory.isTeamPlan(plan)) panels.appendChild(t.teamsPanel());
+            frag.appendChild(panels);
             const plans = webui.create('app-plans');
             plans.current = status.currentKey;
             plans.billing = t._billing;
             plans.addEventListener('choose', ev => billing.choose(ev.detail));
-            col.append(webui.create('h2', { class: 'my-0', text: 'Plans' }), plans);
-            paper.appendChild(col);
-            frag.appendChild(paper);
+            frag.append(webui.create('h2', { class: 'app-section-heading', text: 'Plans' }), plans);
             t.replaceChildren(frag);
         },
         // What the Team plan covers. Teams and seats are managed on Profile and Teams.
         teamsPanel() {
             const t = this;
             const { _status: status, _billing: billing } = t;
-            const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3 mt-3' });
-            const col = webui.create('webui-flex', { column: '', gap: '2' });
+            const panel = webui.create('app-panel', { heading: 'Teams and Seats' });
             const teams = `${status.teams} team${status.teams === 1 ? '' : 's'}`;
             const people = status.currentSeats ? `${status.currentSeats} ${status.currentSeats === 1 ? 'teammate' : 'teammates'} besides you` : 'No teammates';
-            col.append(
-                webui.create('h2', { class: 'my-0', text: 'Teams and Seats' }),
-                webui.create('p', { class: 'my-0', text: status.teams
+            panel.append(
+                webui.create('p', { text: status.teams
                     ? `Your Team plan covers your ${teams}. ${people} used a seat this month, each counted once however many of your teams they are in. With none, your plan costs the same as Single Developer Pro.`
                     : 'Your Team plan covers every team you make. Make your first one in Profile and Teams, then add seats to it.' }),
             );
             const sub = billing?.subscription;
             if (sub?.interval === 'year' && sub.status === 'active' && !sub.endsAt) {
-                col.appendChild(webui.create('p', { class: 'f-small my-0', text: 'Your yearly plan is paid for the people besides you with a seat in your teams, used or not. Adding someone you haven\'t paid for charges you for them for the rest of the year, usually within a few minutes.' }));
+                panel.appendChild(webui.create('p', { class: 'app-note', text: 'Your yearly plan is paid for the people besides you with a seat in your teams, used or not. Adding someone you haven\'t paid for charges you for them for the rest of the year, usually within a few minutes.' }));
             }
-            const row = webui.create('webui-flex', { gap: '2', wrap: '' });
+            const row = webui.create('webui-flex', { gap: '8', wrap: '' });
             row.appendChild(webui.create('webui-button', { theme: 'primary', 'start-icon': 'users', text: 'Manage Teams and Seats', href: '/account#teams' }));
-            col.appendChild(row);
-            paper.appendChild(col);
-            return paper;
+            panel.appendChild(row);
+            return panel;
         }
     });
 }

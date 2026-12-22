@@ -6,6 +6,8 @@
 
 ## Questions
 
+<app-faq>
+
 ### What counts as a seat?
 
 A seat is one person on your team besides you. You, the plan's owner, never take one. A seat is used when its person opens Task Story while signed in.
@@ -43,3 +45,5 @@ Everything you have stays. Task Story only stops you adding more of that kind of
 ### What is story retention?
 
 Your plan shows the stories published within its story retention. Older ones are hidden, and a plan that keeps stories longer shows them again. A story is deleted once it is older than any plan keeps.
+
+</app-faq>

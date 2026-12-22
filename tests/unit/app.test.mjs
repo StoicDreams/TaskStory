@@ -665,7 +665,7 @@ test.describe('app-account', () => {
         await expect(teams.getByRole('list', { name: 'Seats in Beta' })).toBeVisible();
         await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
         await expect(teams.locator('webui-alert[variant="danger"]')).toContainText('Please enter a name of at most 50 characters for this seat.');
-        const core = teams.locator('webui-paper').filter({ has: seats });
+        const core = teams.locator('app-panel').filter({ has: seats });
         await core.getByLabel('Seat name').fill('Karina');
         await core.getByLabel('Seat email').fill('karina@example.com');
         await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
@@ -753,7 +753,7 @@ test.describe('app-account', () => {
         });
         const teams = page.locator('app-teams');
         await expect(teams).toContainText('Your yearly plan has no teammates, so it costs the same as Single Developer Pro.');
-        const core = teams.locator('webui-paper').filter({ has: teams.getByRole('list', { name: 'Seats in Core' }) });
+        const core = teams.locator('app-panel').filter({ has: teams.getByRole('list', { name: 'Seats in Core' }) });
         await core.getByLabel('Seat name').fill('Karina');
         await core.getByLabel('Seat email').fill('karina@example.com');
         await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
@@ -769,7 +769,7 @@ test.describe('app-account', () => {
 /** Shows the plans' yearly or monthly prices, clicking the toggle as a person would. */
 async function showYearly(plans, yearly) {
     const toggle = plans.locator('webui-toggle-icon');
-    await expect.poll(() => toggle.evaluate(el => customElements.get('webui-toggle-icon') !== undefined)).toBe(true);
+    await expect.poll(() => toggle.evaluate(() => customElements.get('webui-toggle-icon') !== undefined)).toBe(true);
     if (await toggle.evaluate(el => !!el.value) !== yearly) await toggle.getByRole('button').click();
     await expect.poll(() => toggle.evaluate(el => !!el.value)).toBe(yearly);
 }
@@ -782,9 +782,9 @@ test.describe('app-plans', () => {
         const team = (await api(page, 'GET', 'plans')).find(p => p.key === 'team');
         await expect(plans).toContainText('Single Developer');
         // Yearly prices show first, and toggling shows monthly ones.
-        await expect(plans).toContainText(`$${team.yearlyChargePerUser.toFixed(2)} per teammate each year, or $${team.yearlyCharge.toFixed(2)} with none`);
+        await expect(plans).toContainText(`$${team.yearlyChargePerUser} per teammate each year, or $${team.yearlyCharge} with none`);
         await plans.locator('webui-toggle-icon').getByRole('button').click();
-        await expect(plans).toContainText(`$${team.monthlyChargePerUser.toFixed(2)} per teammate each month, or $${team.monthlyCharge.toFixed(2)} with none`);
+        await expect(plans).toContainText(`$${team.monthlyChargePerUser} per teammate each month, or $${team.monthlyCharge} with none`);
         await expect(plans).toContainText('Paid plans are not for sale yet.');
         await expect(plans.getByRole('link')).toHaveCount(1);
         await expect(plans.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/dashboard');

@@ -40,7 +40,7 @@
     }
 
     webui.define('app-billing', {
-        preload: 'app:store button flex paper alert',
+        preload: 'app:store app:panel button flex alert',
         props: {
             plans: {
                 get() { return this._plans; },
@@ -173,14 +173,9 @@
                 t.replaceChildren(t._error);
                 return;
             }
-            const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3 mt-3' });
-            const col = webui.create('webui-flex', { column: '', gap: '2' });
+            const panel = webui.create('app-panel', { heading: 'Billing' });
             const isBehind = sub.status === 'past_due' || sub.status === 'paused';
-            col.append(
-                webui.create('h2', { class: 'my-0', text: 'Billing' }),
-                webui.create('p', { class: 'my-0', text: t.describe(sub) }),
-            );
-            t._actions = webui.create('webui-flex', { wrap: '', gap: '2', align: 'center' });
+            t._actions = webui.create('webui-flex', { wrap: '', gap: '8', align: 'center' });
             t._actions.appendChild(t.button('Change Card', isBehind ? 'primary' : 'shade', 'credit-card', () => t.act(async api => {
                 const [{ transactionId }, Paddle] = await Promise.all([api.request('POST', 'billing/card', {}), loadPaddle(t._state)]);
                 onCompleted = () => { onCompleted = null; Paddle.Checkout.close(); t.changed('Your card was changed.'); };
@@ -196,9 +191,8 @@
                 }))
                 : t.button('Cancel Plan', 'danger', 'xmark', () => t.askCancel()));
             if (sub.switchesTo && !sub.endsAt) t._actions.appendChild(t.button('Stay Yearly', 'shade', 'calendar', () => t.stayYearly()));
-            col.append(t._actions, webui.create('p', { class: 'f-small my-0', text: 'Payments are processed by Paddle.com, our reseller.' }));
-            paper.appendChild(col);
-            t.replaceChildren(t._error, paper);
+            panel.append(webui.create('p', { text: t.describe(sub) }), t._actions, webui.create('p', { class: 'app-note', text: 'Payments are processed by Paddle.com, our reseller.' }));
+            t.replaceChildren(t._error, panel);
         },
         describe(sub) {
             const plan = this._plans.find(p => p.key === sub.plan);

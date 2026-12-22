@@ -5,6 +5,8 @@
  */
 "use strict"
 {
+    // The narrowest the list and the item can be side by side, in pixels. Below that they show one at a time.
+    const PANE_MIN = 300;
     const work = ['problem', 'solution', 'task'];
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const day = value => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -41,7 +43,7 @@
                 ts.on('filter', () => t.load()),
                 ts.on('items', () => t.load()),
                 ts.on('quick-tags', () => t.load()),
-                ts.on('session', () => { t._api = ts.api; t.load(); }),
+                ts.on('session', () => { t._api = ts.api; t._opened = false; t.load(); }),
             ];
         },
         fixedType() {
@@ -74,7 +76,9 @@
                     ts.keep.set('show', type);
                     t.load();
                 });
-                bar.append(t.box('Show', t._show));
+                const show = t.box('Show', t._show);
+                show.classList.add('app-board-show');
+                bar.append(show);
             }
             if (fixed !== 'project') {
                 t._project = webui.create('webui-select', { title: 'Project' });
@@ -86,18 +90,24 @@
                 });
                 bar.append(t.box('Project', t._project));
             }
+            // On a phone the filters are folded behind this button, so the list isn't pushed off the screen (app.css).
+            const filters = webui.create('webui-button', { theme: 'shade', 'start-icon': 'filter', text: 'Filters', class: 'app-board-filters', 'aria-expanded': 'false' });
+            filters.addEventListener('click', () => { filters.setAttribute('aria-expanded', `${bar.classList.toggle('open')}`); });
             t._statusRow = webui.create('webui-flex', { wrap: '', align: 'center', role: 'group', 'aria-label': 'Show only these statuses' });
             t._statusBox = t.box('Status', t._statusRow);
             t._quickRow = webui.create('webui-flex', { wrap: '', align: 'center', role: 'group', 'aria-label': 'Show only items with these tags' });
             const edit = webui.create('webui-button', { theme: 'shade', 'start-icon': 'tag', text: 'Quick Tags' });
             edit.addEventListener('click', () => t.editQuickTags());
             t._tagged = webui.create('app-tag-input', { placeholder: 'Any other tag' });
-            t._tagged.style.maxWidth = '30em';
+            t._tagged.style.maxWidth = '14em';
             t._tagged.addEventListener('tag-add', ev => { ev.preventDefault(); ts.filter.add(ev.detail.tag); });
             t._tagged.addEventListener('tag-remove', ev => { ev.preventDefault(); ts.filter.remove(ev.detail.tag); });
-            bar.append(t._statusBox, t.box('Tags', t._quickRow, edit), t.box('Tagged', t._tagged));
+            bar.append(filters, t._statusBox, t.box('Tags', t._quickRow, edit), t.box('Tagged', t._tagged));
             if (fixed === 'story') {
                 t._find = webui.create('webui-input-text', { label: 'Find a story' });
+                t._find.style.flex = '1 1 14em';
+                t._find.style.width = 'auto';
+                t._find.style.maxWidth = '24em';
                 t._find.addEventListener('input', () => t.renderList());
                 bar.append(t._find);
             }
@@ -112,7 +122,7 @@
             }
             frag.append(bar);
 
-            t._panes = webui.create('webui-split-panes', { fill: '', min: '300', ratio: `${ts.keep.get('ratio') || 0.34}`, show: 'start', 'start-label': 'List', 'end-label': 'Item' });
+            t._panes = webui.create('webui-split-panes', { fill: '', min: `${PANE_MIN}`, ratio: `${ts.keep.get('ratio') || 0.34}`, show: 'start', 'start-label': 'List', 'end-label': 'Item' });
             // On a phone or in a short window, little is left below the toggles, so the page scrolls instead.
             t._panes.style.minHeight = 'min(80vh, 32em)';
             t._panes.addEventListener('change', ev => { if (ev.target === t._panes && ev.detail) ts.keep.set('ratio', ev.detail.ratio); });
@@ -168,10 +178,21 @@
                 t._error.removeAttribute('show');
                 t.renderBar();
                 t.renderList();
+                t.openFirst();
             } catch (ex) {
                 if (load !== t._load) return;
                 t.showError(ts.message(ex, 'Could not load the list.'));
             }
+        },
+        // The first item shows with the list when there is room for both, rather than half a page of nothing. Only once, and
+        // never over an item that was asked for.
+        openFirst() {
+            const t = this;
+            if (t._opened) return;
+            t._opened = true;
+            const first = t._items[0];
+            if (!first || t._item._item || t._item._opening || t._panes.clientWidth < 2 * PANE_MIN) return;
+            t._item.open(t._listType, first.id);
         },
         renderBar() {
             const t = this;

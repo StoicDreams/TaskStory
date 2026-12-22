@@ -21,6 +21,11 @@ export default defineConfig({
     // finish still fails, just later.
     timeout: 900000,
     expect: { timeout: 300000 },
+    // A click or read waits no longer than a check does. It otherwise waits for its page's whole limit, so a script looking
+    // for something the page no longer has took 15 minutes to fail, and looked like it had hung (2026-12-21).
+    use: { ...base.use, actionTimeout: 300000 },
+    // One failure stops a publish, so the pictures still being taken stop too, rather than keep it waiting.
+    maxFailures: 1,
     reporter: [['list']],
     projects: base.projects.filter(project => project.name === 'live-cdn'),
 });

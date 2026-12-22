@@ -22,6 +22,8 @@
                 const btn = ev.target.closest('button[data-id]');
                 if (!btn) return;
                 t.select(btn.dataset.id);
+                // Safari doesn't focus a clicked button, and Alt+Arrow keys go to what has focus.
+                t.focusEntry(btn.dataset.id);
             });
             t._list.addEventListener('keydown', ev => {
                 const btn = ev.target.closest('button[data-id]');
@@ -30,41 +32,7 @@
                 ev.preventDefault();
                 t.move(btn.dataset.id, ev.key === 'ArrowUp' ? -1 : 1, true);
             });
-            t._list.addEventListener('dragstart', ev => {
-                const li = ev.target.closest('li[data-id]');
-                if (!li) return;
-                t._dragId = li.dataset.id;
-                ev.dataTransfer.effectAllowed = 'move';
-                ev.dataTransfer.setData('text/plain', li.dataset.id);
-                li.classList.add('dragging');
-            });
-            t._list.addEventListener('dragend', ev => {
-                const li = ev.target.closest('li[data-id]');
-                if (li) li.classList.remove('dragging');
-                t._list.querySelectorAll('.over').forEach(el => { el.classList.remove('over'); });
-                t._dragId = '';
-            });
-            t._list.addEventListener('dragover', ev => {
-                if (!t._dragId) return;
-                const li = ev.target.closest('li[data-id]');
-                if (!li) return;
-                ev.preventDefault();
-                t._list.querySelectorAll('.over').forEach(el => { if (el !== li) el.classList.remove('over'); });
-                li.classList.add('over');
-            });
-            t._list.addEventListener('drop', ev => {
-                if (!t._dragId) return;
-                const li = ev.target.closest('li[data-id]');
-                if (!li) return;
-                ev.preventDefault();
-                const from = t._items.findIndex(i => i.id === t._dragId);
-                const to = t._items.findIndex(i => i.id === li.dataset.id);
-                if (from === -1 || to === -1 || from === to) return;
-                const [moved] = t._items.splice(from, 1);
-                t._items.splice(to, 0, moved);
-                t.render();
-                t.reordered();
-            });
+            t._list.addEventListener('pointerdown', ev => t.drag(ev));
         },
         attrChanged(property, value) {
             const t = this;
@@ -118,24 +86,89 @@
             const [moved] = t._items.splice(from, 1);
             t._items.splice(to, 0, moved);
             t.render();
-            if (keepFocus) {
-                const btn = t._list.querySelector(`button[data-id="${CSS.escape(id)}"]`);
-                if (btn) btn.focus();
-            }
+            if (keepFocus) t.focusEntry(id);
             t.reordered();
+        },
+        focusEntry(id) {
+            this._list.querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus();
+        },
+        /**
+         * Moves an entry with the pointer, rather than with the browser's own drag and drop, which Firefox never starts from
+         * a button. A mouse drags an entry from anywhere on it. A finger drags it by its grip, so swiping the rest scrolls.
+         */
+        drag(ev) {
+            const t = this;
+            const li = ev.target.closest('li[data-id]');
+            if (!li || t._dragging || ev.button !== 0 || t.hasAttribute('nosort')) return;
+            if (ev.pointerType === 'touch' && !ev.target.closest('.grip')) return;
+            const { pointerId, clientX, clientY } = ev;
+            const move = e => {
+                if (e.pointerId !== pointerId) return;
+                if (!t._dragging) {
+                    if (Math.hypot(e.clientX - clientX, e.clientY - clientY) < 5) return;
+                    t._dragging = true;
+                    li.classList.add('dragging');
+                }
+                e.preventDefault();
+                // It goes before the first entry whose middle is below the pointer.
+                const next = [...t._list.children].find(other => {
+                    if (other === li) return false;
+                    const { top, bottom } = other.getBoundingClientRect();
+                    return (top + bottom) / 2 > e.clientY;
+                }) || null;
+                if (next !== li.nextElementSibling) {
+                    t._list.insertBefore(li, next);
+                    li.scrollIntoView({ block: 'nearest' });
+                }
+            };
+            const finish = keep => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                window.removeEventListener('pointercancel', cancel);
+                window.removeEventListener('keydown', key, true);
+                if (!t._dragging) return;
+                t._dragging = false;
+                const before = t._items.map(i => i.id).join();
+                if (keep) {
+                    const order = [...t._list.children].map(el => el.dataset.id);
+                    // An entry that arrived during the drag isn't on the list yet, so it goes last.
+                    const place = i => (order.indexOf(i.id) + 1) || Infinity;
+                    t._items.sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)));
+                    // Letting go isn't a click on the entry.
+                    const block = e => { e.preventDefault(); e.stopPropagation(); };
+                    window.addEventListener('click', block, { capture: true, once: true });
+                    setTimeout(() => window.removeEventListener('click', block, true));
+                }
+                t.render();
+                if (t._items.map(i => i.id).join() !== before) t.reordered();
+            };
+            const up = e => { if (e.pointerId === pointerId) finish(true); };
+            const cancel = e => { if (e.pointerId === pointerId) finish(false); };
+            const key = e => {
+                if (e.key !== 'Escape' || !t._dragging) return;
+                e.preventDefault();
+                e.stopPropagation();
+                finish(false);
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', cancel);
+            window.addEventListener('keydown', key, true);
         },
         reordered() {
             this.dispatchEvent(new CustomEvent('reorder', { detail: { ids: this._items.map(i => i.id) }, bubbles: true }));
         },
         render() {
             const t = this;
+            // Letting go shows what changed during a drag.
+            if (t._dragging) return;
+            const focused = t.shadowRoot.activeElement?.dataset.id;
             const sortable = !t.hasAttribute('nosort');
             const frag = document.createDocumentFragment();
             t._items.forEach(item => {
                 const li = document.createElement('li');
                 li.dataset.id = item.id;
                 if (item.mark) li.dataset.mark = item.mark;
-                li.draggable = sortable;
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.dataset.id = item.id;
@@ -148,9 +181,12 @@
                 if (item.id === t._selected) btn.setAttribute('aria-current', 'true');
                 if (sortable) btn.setAttribute('aria-describedby', t._hint.id);
                 li.appendChild(btn);
+                if (sortable) li.appendChild(webui.create('span', { class: 'grip', 'aria-hidden': 'true' }));
                 frag.appendChild(li);
             });
             t._list.replaceChildren(frag);
+            // The entry with focus is a new element now.
+            if (focused) t.focusEntry(focused);
             t._empty.style.display = (t._items.length > 0) ? 'none' : '';
             t._hint.style.display = (!sortable || t._items.length < 2) ? 'none' : '';
         },
@@ -173,13 +209,40 @@ flex-direction:column;
 gap:calc(var(--padding) / 2);
 }
 li {
+position:relative;
 border-radius:var(--corners, 4px);
+-webkit-user-select:none;
+user-select:none;
 }
 li.dragging {
-opacity:0.5;
-}
-li.over {
+background-color:var(--color-hover, rgb(127 127 127 / 12%));
 outline:2px dashed var(--color-info);
+}
+li.dragging, li.dragging * {
+cursor:grabbing;
+}
+.grip {
+position:absolute;
+inset:0 0 0 auto;
+width:1.75em;
+cursor:grab;
+touch-action:none;
+opacity:0.45;
+}
+.grip::before {
+content:"";
+position:absolute;
+inset:0;
+margin:auto;
+width:12px;
+height:18px;
+background:radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 0 / 6px 6px;
+}
+li:hover .grip {
+opacity:0.9;
+}
+li:has(.grip) button {
+padding-inline-end:2.1em;
 }
 button {
 font:inherit;

@@ -6,7 +6,7 @@
 {
     const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
     webui.define('app-teams', {
-        preload: 'app:store button flex paper input-text alert link dropdown',
+        preload: 'app:store app:panel app:form-row button flex badge input-text alert link dropdown',
         constructor() {
             this._unsubs = [];
         },
@@ -77,49 +77,54 @@
             button.addEventListener('click', handler);
             return button;
         },
-        card(title) {
-            const paper = webui.create('webui-paper', { elevation: '10', class: 'pa-2' });
-            const col = webui.create('webui-flex', { column: '' });
-            if (title) col.appendChild(webui.create('h3', { class: 'my-0', text: title }));
-            paper.appendChild(col);
-            return [paper, col];
+        card(heading, note = '') {
+            return webui.create('app-panel', { heading, note });
+        },
+        note(text) {
+            return webui.create('p', { class: 'app-note', text });
+        },
+        // A titled part of a team's panel.
+        block(title, ...content) {
+            const part = webui.create('section', { class: 'app-part' });
+            part.append(webui.create('h4', { text: title }), ...content);
+            return part;
         },
         render(teams, seats, hasTeamPlan) {
             const t = this;
             const frag = document.createDocumentFragment();
             t._error = webui.create('webui-alert', { variant: 'danger' });
             frag.appendChild(t._error);
-            teams.filter(team => team.offeredToMe).forEach(team => frag.appendChild(t.offer(team, hasTeamPlan)));
-            teams.filter(team => team.isOwner).forEach(team => frag.appendChild(t.owned(team, seats.get(team.id) || [])));
+            teams.filter(team => team.offeredToMe).forEach(team => { frag.appendChild(t.offer(team, hasTeamPlan)); });
+            teams.filter(team => team.isOwner).forEach(team => { frag.appendChild(t.owned(team, seats.get(team.id) || [])); });
             const joined = teams.filter(team => !team.isOwner);
             if (joined.length) {
-                const [paper, col] = t.card('Teams You Are In');
+                const card = t.card('Teams You Are In');
                 joined.forEach(team => {
-                    col.appendChild(webui.create('strong', { text: team.name }));
-                    col.appendChild(webui.create('span', { class: 'f-small', text: `Owner: ${team.ownerName || 'unknown'} · ${plural(team.members, 'member')}` }));
-                    if (!team.active) col.appendChild(webui.create('span', { class: 'f-small', text: 'Its Team plan is not active, so its items are read only until it is.' }));
+                    const row = webui.create('div', { class: 'app-part' });
+                    row.append(webui.create('strong', { text: team.name }), t.note(`Owner: ${team.ownerName || 'unknown'} · ${plural(team.members, 'member')}`));
+                    if (!team.active) row.append(t.note('Its Team plan is not active, so its items are read only until it is.'));
+                    card.appendChild(row);
                 });
-                frag.appendChild(paper);
+                frag.appendChild(card);
             }
-            if (!teams.length) frag.appendChild(webui.create('p', { class: 'my-0', text: 'You are not on a team yet. A team\'s owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.' }));
+            if (!teams.length) frag.appendChild(t.note('You are not on a team yet. A team\'s owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.'));
             frag.appendChild(t.create(hasTeamPlan));
             t.replaceChildren(frag);
         },
         // A team its owner offered to you: accepting makes it yours, paid for by your Team plan.
         offer(team, hasTeamPlan) {
             const t = this;
-            const ts = window.taskStory;
-            const [paper, col] = t.card(`${team.name}, offered to you`);
-            col.appendChild(webui.create('p', { class: 'my-0', text: `${team.ownerName || 'Its owner'} offered you this team. Accept it to become its owner. Your Team plan then pays for its seats, along with your other teams, and ${team.ownerName || 'its owner'} keeps a seat in it.` }));
+            const card = t.card(`${team.name}, offered to you`);
+            card.appendChild(webui.create('p', { text: `${team.ownerName || 'Its owner'} offered you this team. Accept it to become its owner. Your Team plan then pays for its seats, along with your other teams, and ${team.ownerName || 'its owner'} keeps a seat in it.` }));
             const row = webui.create('webui-flex', { wrap: '', align: 'center' });
             if (hasTeamPlan) {
                 row.appendChild(t.button('Accept Team', 'primary', 'check', () => t.accept(team), `Accept ${team.name}`));
             } else {
-                col.appendChild(webui.create('p', { class: 'my-0 f-small', text: 'Taking over a team needs your own Team plan. Start one in My Subscription, then come back to accept it.' }));
+                card.appendChild(webui.create('p', { class: 'app-note', text: 'Taking over a team needs your own Team plan. Start one in My Subscription, then come back to accept it.' }));
                 row.appendChild(webui.create('webui-button', { theme: 'primary', 'start-icon': 'credit-card', text: 'Start a Team Plan', href: '/account/subscription' }));
             }
-            col.appendChild(row);
-            return paper;
+            card.appendChild(row);
+            return card;
         },
         // A yearly plan is paid for its seats, so when the team adds people to it, the API says how many first, and the team is
         // only taken over once they agree.
@@ -155,21 +160,13 @@
         owned(team, seats) {
             const t = this;
             const ts = window.taskStory;
-            const [paper, col] = t.card(team.name);
-            col.appendChild(webui.create('span', { class: 'f-small', text: `You own this team · ${plural(team.members, 'member')}` }));
-            if (!team.active) col.appendChild(webui.create('span', { class: 'f-small', text: 'Your Team plan is not active, so this team\'s items are read only until it is.' }));
+            const card = t.card(team.name, `You own this team · ${plural(team.members, 'member')}`);
+            if (!team.active) card.appendChild(t.note('Your Team plan is not active, so this team\'s items are read only until it is.'));
 
-            const nameRow = webui.create('webui-flex', { align: 'flex-end', wrap: '' });
-            const name = webui.create('webui-input-text', { label: 'Team name', maxlength: '100', helper: 'Everyone with a seat sees this name.' });
-            name.value = team.name;
-            nameRow.append(name, t.button('Save Name', 'shade', 'save', () => t.act(() => ts.api.request('POST', 'teams/rename', { teamId: team.id, name: name.value }), 'Team name saved.'), `Save the name of ${team.name}`));
-            col.appendChild(nameRow);
-
-            col.appendChild(webui.create('h4', { class: 'my-0', text: 'Seats' }));
-            col.appendChild(t.seatList(team, seats));
-            const addRow = webui.create('webui-flex', { align: 'flex-end', wrap: '' });
-            const seatName = webui.create('webui-input-text', { label: 'Seat name', maxlength: '50', helper: 'Name of the person this seat belongs to.' });
-            const email = webui.create('webui-input-text', { label: 'Seat email', maxlength: '300', type: 'email', helper: 'Must match the email they use for their Stoic Dreams account.' });
+            card.appendChild(t.block('Seats', t.seatList(team, seats)));
+            const addRow = webui.create('app-form-row');
+            const seatName = webui.create('webui-input-text', { label: 'Seat name', compact: '', maxlength: '50', helper: 'Name of the person this seat belongs to.' });
+            const email = webui.create('webui-input-text', { label: 'Seat email', compact: '', maxlength: '300', type: 'email', helper: 'Must match the email they use for their Stoic Dreams account.' });
             const addSeat = () => t.act(() => ts.api.request('POST', 'subscription/seat/create', { teamId: team.id, name: seatName.value, email: email.value }), 'Seat added.');
             addRow.append(seatName, email, t.button('Add Seat', 'primary', 'plus', () => {
                 // Every seat beyond those a yearly plan was paid for is charged at once, so that is agreed to first. Someone
@@ -186,41 +183,49 @@
                     ? `Your yearly plan is paid for ${yearly.paidSeats} ${yearly.paidSeats === 1 ? 'teammate' : 'teammates'}, and all of them are taken. Unless ${who} is already in one of your teams, adding them charges ${price} a year for one more seat, for the rest of the year, within a few minutes.`
                     : `Your yearly plan has no teammates, so it costs $${Number(t._ownerPrice).toFixed(2)} a year. Adding ${who} makes it ${price} a year for each teammate, charged for the rest of the year less what is left of what you paid, within a few minutes.`), () => { addSeat(); });
             }, `Add a seat to ${team.name}`));
-            col.appendChild(addRow);
-            if (t._yearly) col.appendChild(webui.create('p', { class: 'my-0 f-small', text: t._yearly.paidSeats
+            const add = t.block('Add a Seat', addRow, t.note('Use the email of their Stoic Dreams account. They join the next time they open Task Story.'));
+            if (t._yearly) add.appendChild(t.note(t._yearly.paidSeats
                 ? `Your yearly plan is paid for ${t._yearly.paidSeats} ${t._yearly.paidSeats === 1 ? 'teammate' : 'teammates'} across your teams, ${t._yearly.nextSeats} taken. You aren't counted. Adding someone beyond those charges you for them for the rest of the year, usually within a few minutes.`
-                : 'Your yearly plan has no teammates, so it costs the same as Single Developer Pro. Adding someone charges you for them for the rest of the year, less what is left of what you paid, usually within a few minutes.' }));
+                : 'Your yearly plan has no teammates, so it costs the same as Single Developer Pro. Adding someone charges you for them for the rest of the year, less what is left of what you paid, usually within a few minutes.'));
+            card.appendChild(add);
 
-            col.appendChild(webui.create('h4', { class: 'my-0', text: 'Hand Over' }));
-            col.appendChild(t.handOver(team, seats));
+            const nameRow = webui.create('app-form-row');
+            const name = webui.create('webui-input-text', { label: 'Team name', compact: '', maxlength: '100' });
+            name.value = team.name;
+            nameRow.append(name, t.button('Save Name', 'shade', 'save', () => t.act(() => ts.api.request('POST', 'teams/rename', { teamId: team.id, name: name.value }), 'Team name saved.'), `Save the name of ${team.name}`));
+            card.appendChild(t.block('Name', nameRow));
+
+            card.appendChild(t.block('Hand Over', t.handOver(team, seats)));
 
             const del = t.button('Delete Team', 'danger', 'trash', () => webui.dialog.confirm(
                 webui.escapeHtml(`Delete ${team.name}? Its projects, problems, solutions, and stories are deleted, with its members' tasks in it. This can't be undone.`),
                 () => { t.act(() => ts.api.request('DELETE', 'team', { teamId: team.id }), `${team.name} was deleted.`); }), `Delete ${team.name}`);
-            const end = webui.create('webui-flex', { justify: 'flex-end' });
-            end.appendChild(del);
-            col.appendChild(end);
-            return paper;
+            const end = webui.create('div', { class: 'app-split' });
+            end.append(t.note('Deletes its projects, problems, solutions, and stories, with its members\' tasks in it.'), del);
+            card.appendChild(t.block('Delete', end));
+            return card;
         },
         // One row per seat that wraps on narrow screens, instead of a table that is cut off on a phone.
         seatList(team, seats) {
             const t = this;
             const ts = window.taskStory;
-            const list = webui.create('webui-flex', { column: '', role: 'list', 'aria-label': `Seats in ${team.name}` });
+            const list = webui.create('div', { class: 'app-seats', role: 'list', 'aria-label': `Seats in ${team.name}` });
             seats.forEach(seat => {
-                const row = webui.create('webui-flex', { role: 'listitem', wrap: '', align: 'center', class: 'pa-1' });
-                row.style.borderBottom = '1px solid color-mix(in srgb, currentColor 20%, transparent)';
-                const who = webui.create('webui-flex', { column: '', grow: '', align: 'flex-start' });
-                Object.assign(who.style, { alignItems: 'flex-start', textAlign: 'start' });
+                const row = webui.create('div', { class: 'app-seat', role: 'listitem' });
+                const who = webui.create('div', { class: 'app-seat-who' });
                 const note = seat.isRemoveable ? (seat.hasJoined ? seat.email || 'Joined' : `${seat.email} · not joined yet`) : 'You';
-                who.append(webui.create('strong', { text: seat.name }), webui.create('span', { class: 'f-small', text: note }));
-                row.append(who, webui.create('span', { class: 'f-small', text: seat.isActive ? 'Used this month' : 'Not used this month' }));
+                who.append(webui.create('strong', { text: seat.name }), webui.create('span', { class: 'app-note', text: note }));
+                row.append(
+                    webui.create('span', { class: 'app-seat-initial', 'aria-hidden': 'true', text: (seat.name || '?').trim().charAt(0).toUpperCase() }),
+                    who,
+                    webui.create('span', { class: seat.isActive ? 'app-pill on' : 'app-pill', text: seat.isActive ? 'Used this month' : 'Not used this month' }),
+                );
                 if (seat.isRemoveable) {
-                    row.appendChild(t.button('Remove', 'danger', 'trash', () => webui.dialog.confirm(
+                    row.appendChild(t.button('Remove', 'shade', 'trash', () => webui.dialog.confirm(
                         webui.escapeHtml(`Remove ${seat.name} from ${team.name}? Their private tasks in it stay, but they can't open them unless you add them again.`),
                         () => { t.act(() => ts.api.request('DELETE', 'subscription/seat', { seatId: seat.seatId }), `${seat.name} was removed.`); }), `Remove ${seat.name} from ${team.name}`));
                 } else {
-                    row.appendChild(webui.create('span', { class: 'f-small', text: 'Owner' }));
+                    row.appendChild(webui.create('span', { class: 'app-pill', text: 'Owner' }));
                 }
                 list.appendChild(row);
             });
@@ -230,19 +235,19 @@
         handOver(team, seats) {
             const t = this;
             const ts = window.taskStory;
-            const col = webui.create('webui-flex', { column: '' });
+            const col = webui.create('div', { class: 'app-part-body' });
             if (team.transferTo) {
-                col.appendChild(webui.create('p', { class: 'my-0 f-small', text: `You offered this team to ${team.transferTo}. It stays yours until they accept, which needs their own Team plan.` }));
+                col.appendChild(webui.create('p', { class: 'app-note', text: `You offered this team to ${team.transferTo}. It stays yours until they accept, which needs their own Team plan.` }));
                 col.appendChild(t.button('Take Offer Back', 'shade', 'undo', () => t.act(() => ts.api.request('POST', 'teams/transfer', { teamId: team.id, seatId: '' }), 'The offer was taken back.'), `Take back the offer of ${team.name}`));
                 return col;
             }
             const members = seats.filter(seat => seat.isRemoveable && seat.hasJoined);
             if (!members.length) {
-                col.appendChild(webui.create('p', { class: 'my-0 f-small', text: 'You can hand this team to a member once someone has joined it.' }));
+                col.appendChild(webui.create('p', { class: 'app-note', text: 'You can hand this team to a member once someone has joined it.' }));
                 return col;
             }
-            col.appendChild(webui.create('p', { class: 'my-0 f-small', text: 'Offer this team to a member. Once they accept, they own it and pay for it on their Team plan, and you keep a seat in it.' }));
-            const row = webui.create('webui-flex', { align: 'flex-end', wrap: '' });
+            col.appendChild(webui.create('p', { class: 'app-note', text: 'Offer this team to a member. Once they accept, they own it and pay for it on their Team plan, and you keep a seat in it.' }));
+            const row = webui.create('app-form-row');
             const pick = webui.create('webui-dropdown', { label: 'New owner', options: JSON.stringify(members.map(seat => ({ id: seat.seatId, display: seat.name }))), value: members[0].seatId });
             row.append(pick, t.button('Offer Team', 'warning', 'share', () => {
                 const seat = members.find(m => m.seatId === pick.value) || members[0];
@@ -256,18 +261,16 @@
         create(hasTeamPlan) {
             const t = this;
             const ts = window.taskStory;
-            const [paper, col] = t.card('New Team');
+            const card = t.card('New Team', 'One Team plan covers all of your teams, and each person counts once however many of them they are in.');
             if (!hasTeamPlan) {
-                col.appendChild(webui.create('p', { class: 'my-0', text: 'Making a team needs a Team plan, which covers all of your teams. Each person is counted once, however many of them they are in.' }));
-                col.appendChild(webui.create('webui-link', { href: '/account/subscription', text: 'See the plans in My Subscription' }));
-                return paper;
+                card.append(webui.create('p', { text: 'Making a team needs a Team plan.' }), webui.create('webui-link', { href: '/account/subscription', text: 'See the plans in My Subscription' }));
+                return card;
             }
-            col.appendChild(webui.create('p', { class: 'my-0 f-small', text: 'Your Team plan covers all of your teams, and each person counts once however many of them they are in.' }));
-            const row = webui.create('webui-flex', { align: 'flex-end', wrap: '' });
-            const name = webui.create('webui-input-text', { label: 'Company | Team', maxlength: '100', helper: 'Everyone with a seat sees this name.' });
+            const row = webui.create('app-form-row');
+            const name = webui.create('webui-input-text', { label: 'Company | Team', compact: '', maxlength: '100' });
             row.append(name, t.button('Create Team', 'primary', 'plus', () => t.act(() => ts.api.request('POST', 'teams/create', { name: name.value }), 'Team created.')));
-            col.appendChild(row);
-            return paper;
+            card.appendChild(row);
+            return card;
         },
     });
 }

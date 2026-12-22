@@ -95,6 +95,27 @@ test.describe('app-sortable-list', () => {
         await expect(list.getByRole('button', { name: 'Beta' })).toBeFocused();
     });
 
+    test('an entry that was clicked keeps focus, also when the list is filled again, so Alt+Arrow keys move it', async ({ page }) => {
+        await mount(page, '<app-sortable-list label="Items"></app-sortable-list>');
+        await page.evaluate(() => {
+            const list = document.querySelector('app-sortable-list');
+            window.__orders = [];
+            list.addEventListener('reorder', ev => window.__orders.push(ev.detail.ids.join()));
+            list.items = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }, { id: 'c', label: 'Gamma' }];
+        });
+        const list = page.locator('app-sortable-list');
+        await list.getByRole('button', { name: 'Beta' }).click();
+        await expect(list.getByRole('button', { name: 'Beta' })).toBeFocused();
+        await page.evaluate(() => {
+            const list = document.querySelector('app-sortable-list');
+            list.items = list.items.map(i => ({ ...i, detail: 'Changed' }));
+        });
+        await expect(list.getByRole('button', { name: /Beta/ })).toContainText('Changed');
+        await expect(list.getByRole('button', { name: /Beta/ })).toBeFocused();
+        await page.keyboard.press('Alt+ArrowUp');
+        await expect.poll(() => page.evaluate(() => window.__orders)).toEqual(['b,a,c']);
+    });
+
     test('an entry can carry a badge, such as a status, and keeps its name readable apart from it', async ({ page }) => {
         await mount(page, '<app-sortable-list label="Items"></app-sortable-list>');
         await page.evaluate(() => { document.querySelector('app-sortable-list').items = [{ id: 'a', label: 'Alpha', badge: 'Done', theme: 'success' }]; });

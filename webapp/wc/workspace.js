@@ -10,7 +10,7 @@
     // Each manager's help page, named as in the menu: /d/content/help/{name}-guide.md.
     const guideNames = { project: 'Projects', problem: 'Problems', solution: 'Solutions', task: 'Tasks', story: 'Stories' };
     webui.define('app-workspace', {
-        preload: 'app:store button flex paper quote input-text page-help tabs content',
+        preload: 'app:store app:panel app:form-row button flex alert input-text page-help tabs content',
         attr: ['view', 'type'],
         constructor() {
             this._unsubs = [];
@@ -74,17 +74,16 @@
             t.replaceChildren(frag);
         },
         guest() {
-            const quote = webui.create('webui-quote', { theme: 'info', class: 'pa-3' });
-            quote.appendChild(webui.create('p', { text: 'Sign in with your Stoic Dreams account to use Task Story.' }));
+            const panel = webui.create('app-panel', { class: 'app-prompt', heading: 'Sign in with your Stoic Dreams account to use Task Story.' });
             const btn = webui.create('webui-button', { theme: 'primary', 'start-icon': 'user', text: 'Sign In' });
             btn.addEventListener('click', () => {
                 const info = document.querySelector('webui-myfi-info');
                 if (info) info.click();
             });
-            const row = webui.create('webui-flex', { wrap: '', gap: '2' });
-            row.append(btn, webui.create('webui-button', { theme: 'secondary', 'start-icon': 'play', text: 'Try the Demo', href: '/demo' }));
-            quote.append(webui.create('p', { text: 'Not ready to sign in? The demo has sample work to try, and needs no account.' }), row);
-            return [quote];
+            const row = webui.create('webui-flex', { wrap: '', gap: '8' });
+            row.append(btn, webui.create('webui-button', { theme: 'shade', 'start-icon': 'play', text: 'Try the Demo', href: '/demo' }));
+            panel.append(webui.create('p', { text: 'Not ready to sign in? The demo has sample work to try, and needs no account.' }), row);
+            return [panel];
         },
         problem(message) {
             const again = webui.create('webui-button', { theme: 'primary', 'start-icon': 'repeat', text: 'Try Again' });
@@ -93,11 +92,9 @@
         },
         setup(suggestedName) {
             const ts = window.taskStory;
-            const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3' });
-            const col = webui.create('webui-flex', { column: '', gap: '2' });
-            col.appendChild(webui.create('h2', { class: 'my-0', text: 'Choose your name' }));
+            const col = webui.create('app-panel', { class: 'app-prompt', heading: 'Choose your name' });
             col.appendChild(webui.create('p', { text: 'This is the name your teammates see. It also becomes your owner tag, such as person:yourname. You can change it later in Profile and Teams.' }));
-            const name = webui.create('webui-input-text', { label: 'Display name', maxlength: '50' });
+            const name = webui.create('webui-input-text', { label: 'Display name', compact: '', maxlength: '50' });
             name.value = suggestedName || '';
             const error = webui.create('webui-alert', { variant: 'danger' });
             const create = webui.create('webui-button', { theme: 'primary', text: 'Start' });
@@ -111,11 +108,10 @@
             };
             create.addEventListener('click', submit);
             name.addEventListener('keydown', ev => { if (ev.key === 'Enter') submit(); });
-            col.appendChild(name);
-            col.appendChild(create);
-            col.appendChild(error);
-            paper.appendChild(col);
-            return [paper];
+            const row = webui.create('app-form-row');
+            row.append(name, create);
+            col.append(row, error);
+            return [col];
         },
         ready() {
             const t = this;
@@ -148,7 +144,7 @@
                 help.appendChild(guide(guides[0]));
                 return help;
             }
-            const tabs = webui.create('webui-tabs', { theme: 'info' });
+            const tabs = webui.create('webui-tabs', { theme: 'shade', 'tab-display': 'label' });
             guides.forEach(g => {
                 tabs.appendChild(webui.create('webui-button', { slot: 'tabs', text: g.label }));
                 const content = guide(g);
@@ -162,13 +158,15 @@
             const t = this;
             const ts = window.taskStory;
             if (t._strip) return;
-            t._strip = webui.create('webui-flex', { class: 'mb-2', gap: '2', align: 'center', wrap: '' });
+            t._strip = webui.create('webui-flex', { class: 'app-demo-strip mb-2', gap: '10', align: 'center', wrap: '' });
             const text = webui.create('span', { class: 'f-small', text: 'Demo: you are Alex, on a sample team. Change anything you like. Nothing is saved or sent, and reloading the page starts over.' });
-            text.style.flex = '1 1 320px';
+            text.style.flex = '1 1 240px';
             text.style.textAlign = 'start';
             const reset = webui.create('webui-button', { theme: 'shade', 'start-icon': 'undo', text: 'Reset Demo' });
             reset.addEventListener('click', () => webui.dialog.confirm('Start the demo over? Your changes to it are lost.', () => { ts.resetDemo(); }));
-            t._strip.append(text, reset, webui.create('webui-button', { theme: 'primary', 'start-icon': 'rocket', text: 'Start Your Own', href: '/dashboard' }));
+            const buttons = webui.create('webui-flex', { gap: '8', align: 'center', wrap: '' });
+            buttons.append(reset, webui.create('webui-button', { theme: 'primary', 'start-icon': 'rocket', text: 'Start Your Own', href: '/dashboard' }));
+            t._strip.append(text, buttons);
         },
     });
 }
