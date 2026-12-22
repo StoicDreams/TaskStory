@@ -1,6 +1,6 @@
 ## Solutions
 
-A [solution](/solutions) is one way to solve a problem. Open the problem and click **Propose a Solution** to add one. It belongs to that problem, and you can propose as many as the problem deserves.
+A [solution](/solutions) is one way to solve a problem. Open the problem and click **Propose a Solution** to add one. It belongs to that problem, and you can propose more than one. The free plan allows five for each problem, and paid plans have no limit.
 
 Each solution starts as a **Concept**. Research it, compare it, and prototype it if that helps. Then the problem's owner opens the best one and clicks **Choose This Solution**. It becomes **Planned**, and the other proposals are **Cancelled**.
 

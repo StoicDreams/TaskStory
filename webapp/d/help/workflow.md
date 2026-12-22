@@ -11,9 +11,9 @@ Task Story organizes that work by starting with the problems that need solving. 
 
 Ownership drives iterative development with short release cycles.
 
-Each part of the workflow (project, problem, solution, and task) has exactly one owner at a time, and ownership can move between people as the work progresses. One owner doesn't mean only one person works on it. The owner takes the lead and makes the final decisions, weighing the team's discussion, facts, and opinions.
+Each problem and solution has exactly one owner at a time, and ownership can move between people as the work progresses. One owner doesn't mean only one person works on it. The owner takes the lead and makes the final decisions, weighing the team's discussion, facts, and opinions.
 
-In Task Story, whoever adds an item becomes its owner. To take over a problem or solution, open it and click **Take Ownership**. To hand it back, such as when your part is done or you need questions answered, click **Return to** with the name of whoever had it before you. Each problem and solution shows who created it, which never changes, and its owner history.
+In Task Story, whoever adds an item becomes its owner. A project stays with whoever added it, though anyone in the team can edit it, and a task is always private to the person who added it. To take over a problem or solution, open it and click **Take Ownership**. To hand it back, such as when your part is done or you need questions answered, click **Return to** with the name of whoever had it before you. Each problem and solution shows who created it, which never changes, and its owner history.
 
 <webui-quote theme="success">
 

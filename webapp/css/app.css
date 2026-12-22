@@ -432,8 +432,24 @@ app-teams {
 	gap: 1.25rem;
 }
 
-app-teams>webui-alert:not([show]) {
+app-teams>webui-alert:not([show]),
+app-new-team webui-alert:not([show]) {
 	display: none;
+}
+
+.app-team {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+	min-width: 0;
+	padding: 1.25rem 1.5rem 1.5rem;
+}
+
+@media (max-width: 600px) {
+	.app-team {
+		padding: 1rem;
+	}
 }
 
 .app-part {
@@ -447,7 +463,7 @@ app-teams>webui-alert:not([show]) {
 	border-top: 1px solid var(--color-line);
 }
 
-.app-part>h4 {
+.app-part>h3 {
 	margin: 0;
 	font-size: 0.95rem;
 }
@@ -621,6 +637,63 @@ webui-tabs>webui-button[slot="tabs"]:focus-visible {
 		background: none;
 		border-color: var(--color-info);
 	}
+}
+
+/* Team names can be long, and there can be many, so their tabs wrap. On more than one row, the one shown is underlined too. */
+app-teams webui-tabs>webui-button[slot="tabs"] {
+	max-width: 100%;
+	box-sizing: border-box;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+app-teams webui-tabs[wrapped]>webui-button[slot="tabs"] {
+	border-width: 0 1px 3px;
+	border-radius: 0;
+}
+
+app-teams webui-tabs[wrapped]>webui-button[slot="tabs"][aria-current] {
+	background: none;
+	border-color: transparent transparent var(--color-info);
+}
+
+/* The toggle between tabs across the top and down the side comes after the tabs. */
+app-teams webui-tabs>webui-toggle-icon[slot="label"] {
+	order: 1;
+	margin-inline-start: auto;
+}
+
+app-teams webui-tabs[narrow]>webui-toggle-icon[slot="label"] {
+	display: none;
+}
+
+/* Choosing a tab down the side scrolls the tabs into view, which leaves the room above them. */
+app-teams webui-tabs[vertical] {
+	scroll-margin-top: 2rem;
+}
+
+/* Down the side, the tabs open to the panel on their right, with the accent on their left. */
+app-teams webui-tabs[vertical]:not([narrow])::part(bar) {
+	flex-wrap: nowrap;
+	margin: 0 -1px 0 0;
+}
+
+app-teams webui-tabs[vertical]:not([narrow])>webui-button[slot="tabs"] {
+	max-width: 13rem;
+	padding: 0.65rem 0.95rem;
+	justify-content: start;
+	border-width: 1px 1px 1px 3px;
+	border-radius: 6px 0 0 6px;
+}
+
+app-teams webui-tabs[vertical]:not([narrow])>webui-button[slot="tabs"][aria-current] {
+	background: var(--color-background);
+	border-color: var(--color-line-strong) var(--color-background) var(--color-line-strong) var(--color-info);
+}
+
+app-teams webui-tabs[vertical]:not([narrow])>webui-toggle-icon[slot="label"] {
+	align-self: flex-start;
+	margin: 0.5rem 0 0;
 }
 
 /* An item's text stands clear of its tabs' border. */

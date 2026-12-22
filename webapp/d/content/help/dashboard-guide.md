@@ -32,6 +32,12 @@ Drag an item to change its priority, or focus it and press Alt+Arrow Up or Alt+A
 - Task Story writes the `project:`, `problem:`, `solution:`, and `person:` tags itself. You add any others, such as `bug`.
 - **Copy Markdown** and **Copy HTML** copy the whole item.
 
+## Working in a team
+
+A Team plan lets you make teams, each with its own projects, problems, solutions, and stories. Make one and add a seat for each teammate in [Profile and Teams](/account). They join the next time they open Task Story with the Stoic Dreams account that has that email address.
+
+Once you are in a team, choose it, or your personal space, beside the page's title. Everyone in a team shares its lists, except tasks, which only you can see.
+
 ## Help
 
 The **Help** bubble at the bottom right of each app page opens the guide for that page, with a **Markdown** tab for writing in Markdown. Drag the bubble or the panel anywhere, and leave the panel open while you work.

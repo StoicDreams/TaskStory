@@ -2,7 +2,7 @@
 
 ## Plans
 
-<app-plans></app-plans>
+<app-plans account></app-plans>
 
 ## Questions
 
@@ -32,7 +32,7 @@ Your first paid plan starts with a 30-day free trial. It asks for a card, but ca
 
 ### Can I cancel or change my plan?
 
-Yes, at any time in My Subscription. You can keep the plan until the end of what you paid for, or end it at once and get the unused part back. We email you a week before a yearly plan renews, with what it will cost, so you can change it first. Moving to a bigger plan charges the difference, and moving to a smaller one lowers your next payment.
+Yes, at any time in My Subscription. You can keep the plan until the end of what you paid for, or end it at once. Within 60 days of your first payment, ending it refunds everything you paid, and after that, the unused part. We email you a week before a yearly plan renews, with what it will cost, so you can change it first. Moving to a bigger plan charges the difference, and moving to a smaller one lowers your next payment. A yearly plan switched to monthly changes when its year ends.
 
 ### Who handles the payments?
 
@@ -42,8 +42,12 @@ Payments are processed by Paddle.com, our reseller, which also sends your invoic
 
 Everything you have stays. Task Story only stops you adding more of that kind of item until you remove some. Paid plans have higher limits or none.
 
+### What happens to my work if my paid plan ends?
+
+You go back to the free plan and keep your items, though its limits apply to adding more, and it shows only the last 90 days of stories. Teams you own can still be read, but not changed until you have a Team plan again.
+
 ### What is story retention?
 
-Your plan shows the stories published within its story retention. Older ones are hidden, and a plan that keeps stories longer shows them again. A story is deleted once it is older than any plan keeps.
+Your plan shows the stories published within its story retention. Older ones are hidden, and a plan that keeps stories longer shows them again. A story is deleted once it is older than any plan keeps, so copy out any you want to keep for good.
 
 </app-faq>

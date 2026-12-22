@@ -51,7 +51,7 @@ When the work is finished, the problem and its solutions are published together 
 
 <webui-sideimage reverse src="/img/screenshots/story.png" alt="A published story showing the problem, the integrated solution, and the dropped solutions">
 
-That history is easy to lose in other tools, where closed tickets disappear and rejected ideas were never written down. In Task Story it stays searchable by tag, so the next person to face a similar problem starts with what the team already learned.
+That history is easy to lose in other tools, where closed tickets disappear and rejected ideas were never written down. In Task Story you can find it by any word or tag, for as long as [your plan](/pricing) keeps stories, so the next person to face a similar problem starts with what the team already learned.
 
 </webui-sideimage>
 

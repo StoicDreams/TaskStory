@@ -43,7 +43,7 @@
 		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
 		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
 	</script>
-	<link href="css/app.min.css?v=eadb707f8e" rel="stylesheet" />
+	<link href="css/app.min.css?v=a9f1a91e1a" rel="stylesheet" />
 	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
 
 	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
@@ -93,17 +93,52 @@
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/newsletter.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/next-page.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-footer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-segment.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/quote.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
 	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
-	<meta name="webui-prerender" content="b1c257c2ec">
+	<meta name="webui-prerender" content="2f3c84f881">
 </head>
 
 <body>
 	<webui-app-config src="appConfig.json"></webui-app-config>
 	<webui-app data-removeclass=".nav|open;.shared|open">
 		<div data-prerendered>
+<p>Last updated December 22, 2026. This first part covers what Task Story itself keeps. The Stoic Dreams privacy policy below it covers all of our sites, including this one.</p>
 
+<h2>What Task Story Keeps</h2>
+
+<ul>
+<li><strong>Your profile:</strong> the display name you choose, how your changes save, and the team you are working in. Your sign-in is your Stoic Dreams account, which the policy below covers.</li>
+<li><strong>Your work:</strong> the projects, problems, solutions, tasks, and stories you write, with who added and owned each one, and when.</li>
+<li><strong>Teams:</strong> which teams you own or have a seat in, and the days each person opened Task Story while in a team, which is how monthly Team plans are billed.</li>
+<li><strong>People you add to a team:</strong> the name you give them, and a partly hidden form of their email address, such as <code>s***@e***.com</code>. We don't keep the address itself, only a coded form that lets their account be recognized when they sign in.</li>
+</ul>
+<p>What you write in Task Story is left out of our logs. The <a href="/demo">demo</a> runs in your browser: what you write in it isn't sent to us, and is gone when you reload the page.</p>
+
+<h2>Who Can See Your Work</h2>
+
+<ul>
+<li><strong>Your personal space:</strong> only you.</li>
+<li><strong>A team:</strong> everyone with a seat in it can see its projects, problems, solutions, and stories, with the display names of who added, owned, and published them.</li>
+<li><strong>Your tasks:</strong> only you, even in a team. Your teammates only see how many are unfinished when that holds up a story.</li>
+<li><strong>The team's owner</strong> also sees the seats: each person's name and partly hidden email address, whether they have joined, and whether they opened Task Story this month.</li>
+</ul>
+<p>We don't publish your work, sell it, or use it for ads.</p>
+
+<h2>Payments</h2>
+
+<p>Paddle.com, our reseller, takes the payments for Task Story plans. It collects your email address, billing details, and card under its own <a href="https://www.paddle.com/legal/privacy">privacy policy</a>. We never see your card. Paddle tells us which plan you have, its dates, and what was charged or refunded.</p>
+<p>If you have a yearly plan, we email you about a week before it renews. Paddle sends the invoices and the trial reminders.</p>
+
+<h2>Deleting Your Information</h2>
+
+<ul>
+<li><strong>An item</strong> is deleted when you delete it. Stories are also deleted once they are older than any plan keeps, which is now a year.</li>
+<li><strong>Your account:</strong> email <a href="mailto:%7BAPP_SUPPORT_EMAIL%7D">{APP_SUPPORT_EMAIL}</a> to have it deleted. That cancels any paid plan, with the refund our <a href="/terms">terms</a> give, and deletes your profile, your personal space, your private tasks, and the teams you own with everything in them. To keep a team going, hand it over to a member first.</li>
+<li><strong>What stays:</strong> items you added to someone else's team stay with that team, without you as their owner or creator. Stories already published keep the names they were published with. We keep the records of your payments, and a coded form of your email address so a free trial isn't given twice.</li>
+</ul>
 		</div>
 		<webui-drawer slot="left" class="nav elevation-20" docked="true" data-state="slot|docked" data-moveable data-dockable>
 			<webui-flex justify="center" slot="header">

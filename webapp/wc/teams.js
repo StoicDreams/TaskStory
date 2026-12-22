@@ -1,14 +1,19 @@
-/* Your teams, on Profile and Teams: teams offered to you, the teams you own with their seats, the teams you are in, and
- * making a new one. One Team plan covers every team its owner has, and each person counts once however many they are in.
+/* Your teams, on Profile and Teams: teams offered to you, the teams you own with a tab each for their seats and settings,
+ * and the teams you are in. app-new-team makes one. One Team plan covers every team its owner has, and each person counts
+ * once however many they are in.
  * Handing a team to a member takes two steps: its owner offers it, and the member accepts, which needs their own Team plan.
  */
 "use strict"
 {
     const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
     webui.define('app-teams', {
-        preload: 'app:store app:panel app:form-row button flex badge input-text alert link dropdown',
+        preload: 'app:store app:panel app:form-row button flex badge input-text alert dropdown tabs toggle-icon',
         constructor() {
             this._unsubs = [];
+            // What was typed and not sent yet, which showing the teams again keeps.
+            this._drafts = new Map();
+            this._fields = new Map();
+            this._sending = new Set();
         },
         connected() {
             this.listen();
@@ -21,6 +26,7 @@
         disconnected() {
             this._unsubs.forEach(fn => { fn(); });
             this._unsubs = [];
+            this._wrapObserver?.disconnect();
         },
         listen() {
             const t = this;
@@ -50,21 +56,61 @@
             t._ownerPrice = plan?.yearlyCharge ?? 0;
             t.render(teams, seats, ts.isTeamPlan(plans.find(p => p.key === status.currentKey)));
         },
-        // Runs an API call, then tells the app the teams changed, which loads this list and the title bar's again.
-        // handled, when given, can take an error itself, answering true when it did.
-        async act(request, success, done = () => true, handled = () => false) {
+        // Sends a change, as [method, path, body], then tells the app the teams changed, which loads this list and the title
+        // bar's again. A second click while it is on its way sends nothing. fields are the keys of what was typed for it,
+        // cleared once it is saved, unless more was typed since. handled, when given, can take an error itself, answering true
+        // when it did.
+        async act(call, success, { fields = [], handled = () => false } = {}) {
             const t = this;
             const ts = window.taskStory;
+            const sending = JSON.stringify(call);
+            if (t._sending.has(sending)) return;
+            t._sending.add(sending);
             t._error.removeAttribute('show');
+            const sent = fields.map(key => t._drafts.get(key));
             try {
-                await request();
-                if (!done()) return;
+                await ts.api.request(...call);
+                fields.forEach((key, at) => { if (t._drafts.get(key) === sent[at]) t.clearField(key); });
                 webui.alert(webui.escapeHtml(success), 'success');
                 ts.emit('teams');
                 await ts.sessionChanged();
             } catch (ex) {
                 if (!handled(ex)) t.showError(ex);
+            } finally {
+                t._sending.delete(sending);
             }
+        },
+        // A field that keeps what is typed in it when the teams are shown again, until it is sent.
+        field(key, value, attributes) {
+            const t = this;
+            const input = webui.create('webui-input-text', { compact: '', ...attributes });
+            input._saved = value;
+            input.value = t._drafts.get(key) ?? value;
+            input.addEventListener('input', () => {
+                if (input.value === value) t._drafts.delete(key);
+                else t._drafts.set(key, input.value);
+            });
+            t._fields.set(key, input);
+            return input;
+        },
+        clearField(key) {
+            this._drafts.delete(key);
+            const input = this._fields.get(key);
+            if (input) input.value = input._saved;
+        },
+        // Shows new content, with the cursor left where it was typing.
+        show(frag) {
+            const t = this;
+            const inner = input => input?.shadowRoot?.querySelector('input');
+            const typing = [...t._shownFields || []].find(([, input]) => input === document.activeElement);
+            const at = inner(typing?.[1])?.selectionStart;
+            t.replaceChildren(frag);
+            t._shownFields = t._fields;
+            const next = typing && inner(t._fields.get(typing[0]));
+            if (!next) return;
+            next.focus();
+            // An email field has no selection to read or set.
+            if (typeof at === 'number') next.setSelectionRange(at, at);
         },
         showError(ex) {
             const t = this;
@@ -86,16 +132,18 @@
         // A titled part of a team's panel.
         block(title, ...content) {
             const part = webui.create('section', { class: 'app-part' });
-            part.append(webui.create('h4', { text: title }), ...content);
+            part.append(webui.create('h3', { text: title }), ...content);
             return part;
         },
         render(teams, seats, hasTeamPlan) {
             const t = this;
             const frag = document.createDocumentFragment();
+            t._fields = new Map();
             t._error = webui.create('webui-alert', { variant: 'danger' });
             frag.appendChild(t._error);
             teams.filter(team => team.offeredToMe).forEach(team => { frag.appendChild(t.offer(team, hasTeamPlan)); });
-            teams.filter(team => team.isOwner).forEach(team => { frag.appendChild(t.owned(team, seats.get(team.id) || [])); });
+            const owned = teams.filter(team => team.isOwner);
+            if (owned.length) frag.appendChild(t.tabs(owned, seats));
             const joined = teams.filter(team => !team.isOwner);
             if (joined.length) {
                 const card = t.card('Teams You Are In');
@@ -107,9 +155,50 @@
                 });
                 frag.appendChild(card);
             }
-            if (!teams.length) frag.appendChild(t.note('You are not on a team yet. A team\'s owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.'));
-            frag.appendChild(t.create(hasTeamPlan));
-            t.replaceChildren(frag);
+            if (!teams.length) {
+                const card = t.card('Your Teams');
+                card.appendChild(t.note('You are not on a team yet. A team\'s owner adds a seat for the email of your Stoic Dreams account, and you join the next time you open Task Story.'));
+                frag.appendChild(card);
+            }
+            t.show(frag);
+        },
+        // The teams you own, with a tab each. The one shown stays shown, and a team just made opens (app-new-team). A toggle
+        // moves the tabs between the top and the side, and the choice is kept. Narrow windows only have room for the top.
+        tabs(owned, seats) {
+            const t = this;
+            const ts = window.taskStory;
+            const shown = Math.max(0, owned.findIndex(team => team.id === ts.keep.get('account-team')));
+            const tabs = webui.create('webui-tabs', { theme: 'shade', 'tab-display': 'label', index: `${shown}` });
+            const vertical = ts.keep.get('account-tabs-vertical') === true;
+            tabs.toggleAttribute('vertical', vertical);
+            const toggle = webui.create('webui-toggle-icon', {
+                slot: 'label', 'icon-on': 'drawer|rotate:180', 'icon-off': 'drawer|rotate:90',
+                'title-on': 'Show teams across the top', 'title-off': 'Show teams down the side', ...(vertical ? { enabled: 'true' } : {}),
+            });
+            toggle.addEventListener('change', () => {
+                // It also reports the state it starts in.
+                if (tabs.hasAttribute('vertical') === toggle.value) return;
+                tabs.setVertical(toggle.value);
+                ts.keep.set('account-tabs-vertical', toggle.value);
+            });
+            tabs.append(toggle);
+            owned.forEach(team => {
+                const tab = webui.create('webui-button', { slot: 'tabs', text: team.name });
+                tab.addEventListener('click', () => ts.keep.set('account-team', team.id));
+                const content = t.owned(team, seats.get(team.id) || []);
+                content.setAttribute('slot', 'content');
+                tabs.append(tab, content);
+            });
+            // Tabs on more than one row can't all join the panel, so app.css shows those another way.
+            t._wrapObserver?.disconnect();
+            t._wrapObserver = new ResizeObserver(() => {
+                const across = !tabs.hasAttribute('vertical') || tabs.hasAttribute('narrow');
+                const tops = across && tabs.tabButtons?.().map(tab => tab.offsetTop) || [];
+                const wrapped = tops.some(top => top !== tops[0]);
+                requestAnimationFrame(() => tabs.toggleAttribute('wrapped', wrapped));
+            });
+            t._wrapObserver.observe(tabs);
+            return tabs;
         },
         // A team its owner offered to you: accepting makes it yours, paid for by your Team plan.
         offer(team, hasTeamPlan) {
@@ -132,12 +221,17 @@
             const t = this;
             const ts = window.taskStory;
             const money = value => `$${Number(value).toFixed(2)}`;
-            const accept = quote => t.act(() => ts.api.request('POST', 'teams/accept', { teamId: team.id, seats: `${quote.seatsAdded}`, seatPrice: `${quote.seatPrice}` }), `You now own ${team.name}.`, () => true, ex => {
-                // The seats it adds changed since they were shown, so show them again.
-                if (ex?.status !== 409) return false;
-                review();
-                return true;
-            });
+            const accept = quote => {
+                ts.keep.set('account-team', team.id);
+                return t.act(['POST', 'teams/accept', { teamId: team.id, seats: `${quote.seatsAdded}`, seatPrice: `${quote.seatPrice}` }], `You now own ${team.name}.`, {
+                    handled: ex => {
+                        // The seats it adds changed since they were shown, so show them again.
+                        if (ex?.status !== 409) return false;
+                        review();
+                        return true;
+                    }
+                });
+            };
             const review = async () => {
                 let quote;
                 try {
@@ -159,15 +253,15 @@
         // A team you own: its name, seats, handing it to a member, and deleting it.
         owned(team, seats) {
             const t = this;
-            const ts = window.taskStory;
-            const card = t.card(team.name, `You own this team · ${plural(team.members, 'member')}`);
+            const card = webui.create('section', { class: 'app-team', 'aria-label': team.name });
+            card.appendChild(t.note(`You own this team · ${plural(team.members, 'member')}`));
             if (!team.active) card.appendChild(t.note('Your Team plan is not active, so this team\'s items are read only until it is.'));
 
             card.appendChild(t.block('Seats', t.seatList(team, seats)));
             const addRow = webui.create('app-form-row');
-            const seatName = webui.create('webui-input-text', { label: 'Seat name', compact: '', maxlength: '50', helper: 'Name of the person this seat belongs to.' });
-            const email = webui.create('webui-input-text', { label: 'Seat email', compact: '', maxlength: '300', type: 'email', helper: 'Must match the email they use for their Stoic Dreams account.' });
-            const addSeat = () => t.act(() => ts.api.request('POST', 'subscription/seat/create', { teamId: team.id, name: seatName.value, email: email.value }), 'Seat added.');
+            const seatName = t.field(`${team.id} seat name`, '', { label: 'Seat name', maxlength: '50', helper: 'Name of the person this seat belongs to.' });
+            const email = t.field(`${team.id} seat email`, '', { label: 'Seat email', maxlength: '300', type: 'email', helper: 'Must match the email they use for their Stoic Dreams account.' });
+            const addSeat = () => t.act(['POST', 'subscription/seat/create', { teamId: team.id, name: seatName.value, email: email.value }], 'Seat added.', { fields: [`${team.id} seat name`, `${team.id} seat email`] });
             addRow.append(seatName, email, t.button('Add Seat', 'primary', 'plus', () => {
                 // Every seat beyond those a yearly plan was paid for is charged at once, so that is agreed to first. Someone
                 // already in another of your teams adds nothing.
@@ -190,16 +284,15 @@
             card.appendChild(add);
 
             const nameRow = webui.create('app-form-row');
-            const name = webui.create('webui-input-text', { label: 'Team name', compact: '', maxlength: '100' });
-            name.value = team.name;
-            nameRow.append(name, t.button('Save Name', 'shade', 'save', () => t.act(() => ts.api.request('POST', 'teams/rename', { teamId: team.id, name: name.value }), 'Team name saved.'), `Save the name of ${team.name}`));
+            const name = t.field(`${team.id} name`, team.name, { label: 'Team name', maxlength: '100' });
+            nameRow.append(name, t.button('Save Name', 'shade', 'save', () => t.act(['POST', 'teams/rename', { teamId: team.id, name: name.value }], 'Team name saved.', { fields: [`${team.id} name`] }), `Save the name of ${team.name}`));
             card.appendChild(t.block('Name', nameRow));
 
             card.appendChild(t.block('Hand Over', t.handOver(team, seats)));
 
             const del = t.button('Delete Team', 'danger', 'trash', () => webui.dialog.confirm(
                 webui.escapeHtml(`Delete ${team.name}? Its projects, problems, solutions, and stories are deleted, with its members' tasks in it. This can't be undone.`),
-                () => { t.act(() => ts.api.request('DELETE', 'team', { teamId: team.id }), `${team.name} was deleted.`); }), `Delete ${team.name}`);
+                () => { t.act(['DELETE', 'team', { teamId: team.id }], `${team.name} was deleted.`); }), `Delete ${team.name}`);
             const end = webui.create('div', { class: 'app-split' });
             end.append(t.note('Deletes its projects, problems, solutions, and stories, with its members\' tasks in it.'), del);
             card.appendChild(t.block('Delete', end));
@@ -208,7 +301,6 @@
         // One row per seat that wraps on narrow screens, instead of a table that is cut off on a phone.
         seatList(team, seats) {
             const t = this;
-            const ts = window.taskStory;
             const list = webui.create('div', { class: 'app-seats', role: 'list', 'aria-label': `Seats in ${team.name}` });
             seats.forEach(seat => {
                 const row = webui.create('div', { class: 'app-seat', role: 'listitem' });
@@ -223,7 +315,7 @@
                 if (seat.isRemoveable) {
                     row.appendChild(t.button('Remove', 'shade', 'trash', () => webui.dialog.confirm(
                         webui.escapeHtml(`Remove ${seat.name} from ${team.name}? Their private tasks in it stay, but they can't open them unless you add them again.`),
-                        () => { t.act(() => ts.api.request('DELETE', 'subscription/seat', { seatId: seat.seatId }), `${seat.name} was removed.`); }), `Remove ${seat.name} from ${team.name}`));
+                        () => { t.act(['DELETE', 'subscription/seat', { seatId: seat.seatId }], `${seat.name} was removed.`); }), `Remove ${seat.name} from ${team.name}`));
                 } else {
                     row.appendChild(webui.create('span', { class: 'app-pill', text: 'Owner' }));
                 }
@@ -234,11 +326,10 @@
         // Offers the team to a member who has joined, or takes the offer back. Nothing changes until they accept.
         handOver(team, seats) {
             const t = this;
-            const ts = window.taskStory;
             const col = webui.create('div', { class: 'app-part-body' });
             if (team.transferTo) {
                 col.appendChild(webui.create('p', { class: 'app-note', text: `You offered this team to ${team.transferTo}. It stays yours until they accept, which needs their own Team plan.` }));
-                col.appendChild(t.button('Take Offer Back', 'shade', 'undo', () => t.act(() => ts.api.request('POST', 'teams/transfer', { teamId: team.id, seatId: '' }), 'The offer was taken back.'), `Take back the offer of ${team.name}`));
+                col.appendChild(t.button('Take Offer Back', 'shade', 'undo', () => t.act(['POST', 'teams/transfer', { teamId: team.id, seatId: '' }], 'The offer was taken back.'), `Take back the offer of ${team.name}`));
                 return col;
             }
             const members = seats.filter(seat => seat.isRemoveable && seat.hasJoined);
@@ -252,25 +343,10 @@
             row.append(pick, t.button('Offer Team', 'warning', 'share', () => {
                 const seat = members.find(m => m.seatId === pick.value) || members[0];
                 webui.dialog.confirm(webui.escapeHtml(`Offer ${team.name} to ${seat.name}? Once they accept, they own it and pay for it, and you can't undo that.`),
-                    () => { t.act(() => ts.api.request('POST', 'teams/transfer', { teamId: team.id, seatId: seat.seatId }), `${team.name} was offered to ${seat.name}.`); });
+                    () => { t.act(['POST', 'teams/transfer', { teamId: team.id, seatId: seat.seatId }], `${team.name} was offered to ${seat.name}.`); });
             }, `Offer ${team.name} to a member`));
             col.appendChild(row);
             return col;
-        },
-        // Making a team, for anyone on a Team plan.
-        create(hasTeamPlan) {
-            const t = this;
-            const ts = window.taskStory;
-            const card = t.card('New Team', 'One Team plan covers all of your teams, and each person counts once however many of them they are in.');
-            if (!hasTeamPlan) {
-                card.append(webui.create('p', { text: 'Making a team needs a Team plan.' }), webui.create('webui-link', { href: '/account/subscription', text: 'See the plans in My Subscription' }));
-                return card;
-            }
-            const row = webui.create('app-form-row');
-            const name = webui.create('webui-input-text', { label: 'Company | Team', compact: '', maxlength: '100' });
-            row.append(name, t.button('Create Team', 'primary', 'plus', () => t.act(() => ts.api.request('POST', 'teams/create', { name: name.value }), 'Team created.')));
-            card.appendChild(row);
-            return card;
         },
     });
 }

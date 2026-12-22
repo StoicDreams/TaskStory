@@ -2,7 +2,8 @@
  * The free plan links to the dashboard, and Team plans are highlighted. A toggle shows yearly prices.
  * Set the `current` property to mark the plan you are on, and `billing` to what taskstory/billing answers with to let the
  * plans be bought: choosing one sends a `choose` event with { plan, interval }. Without it, paid plans link to My
- * Subscription. Plans that aren't for sale yet say so.
+ * Subscription. Plans that aren't for sale yet say so. With the `account` attribute, as on the pricing page, it finds the
+ * plan of whoever is signed in itself, and choosing one goes to My Subscription.
  */
 "use strict"
 {
@@ -44,7 +45,35 @@
             t.setYearly(true);
         },
         connected() {
-            this.load();
+            const t = this;
+            t._account = t.hasAttribute('account');
+            if (t._account) {
+                // The demo stays in use after leaving its page, and these are the real plans.
+                window.taskStory.useDemo(false);
+                t.addDataset('subscribe', 'session-user-role:loadAccount');
+                t.loadAccount();
+            }
+            t.load();
+        },
+        // The plan of whoever is signed in, or none for a guest. It runs again when someone signs in or out.
+        async loadAccount() {
+            const t = this;
+            const ts = window.taskStory;
+            if (t._signedIn === webui.isSignedIn) return;
+            t._signedIn = webui.isSignedIn;
+            const load = t._loadingAccount = {};
+            let status, billing;
+            if (t._signedIn) {
+                try {
+                    [status, billing] = await Promise.all(['subscription', 'billing'].map(path => ts.api.request('GET', path)));
+                } catch {
+                    // The plans can still be compared without it.
+                }
+            }
+            if (load !== t._loadingAccount) return;
+            t._loadingAccount = null;
+            t.current = status?.currentKey;
+            t.billing = billing;
         },
         setYearly(yearly) {
             const t = this;
@@ -108,6 +137,8 @@
             const t = this;
             const { current, _billing: billing } = t;
             const interval = t._yearly ? 'year' : 'month';
+            // Nothing to choose until it is known which plan they have.
+            if (t._loadingAccount) return null;
             const sub = billing?.subscription;
             // Someone signed in already has the free plan.
             if (!plan.key) return current === undefined ? webui.create('a', { class: 'cta', href: '/dashboard', text: 'Start free' }) : null;
@@ -118,6 +149,7 @@
             if (sub && (sub.endsAt || !['active', 'trialing'].includes(sub.status))) return null;
             const text = !sub ? (billing.trialDays ? `Start ${billing.trialDays}-day free trial` : 'Choose this plan')
                 : plan.key === current ? `Switch to ${t._yearly ? 'yearly' : 'monthly'}` : 'Switch to this plan';
+            if (t._account) return webui.create('a', { class: 'cta', href: '/account/subscription', text, 'aria-label': `${text}: ${plan.name}` });
             const button = webui.create('button', { class: 'cta', type: 'button', text, 'aria-label': `${text}: ${plan.name}` });
             button.addEventListener('click', () => t.dispatchEvent(new CustomEvent('choose', { detail: { plan: plan.key, interval } })));
             return button;

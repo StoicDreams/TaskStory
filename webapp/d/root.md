@@ -31,7 +31,7 @@ Keeping solutions out of this step leaves the team free to understand the proble
 
 ### 2. Try more than one solution
 
-Add as many solutions as the problem deserves, right from the problem. Each one carries its own investigation, testing, and development notes. Compare them, choose the one to build, and add a task for each piece of work.
+Add each solution worth considering, right from the problem. Each one carries its own investigation, testing, and development notes. Compare them, choose the one to build, and add a task for each piece of work.
 
 Problems and solutions have an owner, so everyone knows who is driving each one.
 
@@ -53,14 +53,14 @@ The problem and its solutions leave your active lists, so they only show work th
 
 Stories keep the problem, the solutions that shipped, and the solutions you dropped, with the notes that explain why.
 
-Months later, when someone asks why it works this way or whether you ever tried something else, the answer is already written down.
+Months later, when someone asks why it works this way or whether you ever tried something else, the answer is already written down. Paid plans keep stories for a year and the free plan for 90 days, and you can copy any of them out as Markdown to keep for good.
 
 </webui-sideimage>
 
 ## Built for teams
 
 <webui-cards card-width="280">
-<webui-card name="A shared team space" avatar="users">Projects, problems, solutions, and stories belong to the team. The subscription owner adds a seat for each teammate.</webui-card>
+<webui-card name="A shared team space" avatar="users">Projects, problems, solutions, and stories belong to the team. The team's owner adds a seat for each teammate.</webui-card>
 <webui-card name="Linked for you" avatar="link">Solutions are made from their problem and tasks from their solution, so everything is linked as you work. Add any tags you like on top.</webui-card>
 <webui-card name="One dashboard" avatar="grid">Choose a problem, solution, or task from the list and work on it beside the list. Each one says what its next step is.</webui-card>
 <webui-card name="Private tasks" avatar="circle_check">Your own to-do list sits next to the team's work, under the solutions you are building, and only you can see it.</webui-card>

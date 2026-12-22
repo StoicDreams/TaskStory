@@ -8,8 +8,8 @@ When its owner clicks **Publish Story**, Task Story:
 2. Saves the story with the tags of the problem and its solutions.
 3. Deletes the problem, its solutions, and their tasks.
 
-Stories cannot be edited after publishing, but they can be deleted. Tasks are private, so a story never includes them.
+Stories cannot be edited after publishing, but anyone in the team can delete one. Tasks are private, so a story never includes them.
 
 Use **Find a story** to search by any words in a story.
 
-Stories are shown for as long as your plan keeps them, then hidden. They are deleted once they are older than any plan keeps. See <webui-link href="/pricing">plans and pricing</webui-link>.
+Stories are shown for as long as your plan keeps them, then hidden. They are deleted once they are older than any plan keeps, so use **Copy Markdown** on any you want to keep longer. See <webui-link href="/pricing">plans and pricing</webui-link>.
