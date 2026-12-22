@@ -22,5 +22,11 @@
     "icon": "grid|theme:warning|shade:tri|fill",
     "url": "/e4bad4cd-4ff8-4190-88f2-a3921a03ea78",
     "children": null
+  },
+  {
+    "name": "Paddle",
+    "icon": "window|theme:danger|fill",
+    "url": "/e23f40bc-7925-47fe-b298-82f2d72cc4b2",
+    "children": null
   }
 ]

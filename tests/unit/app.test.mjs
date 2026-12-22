@@ -918,6 +918,34 @@ test.describe('app-billing', () => {
         await expect(sub.getByRole('button', { name: 'Choose this plan: Team' })).toBeVisible();
     });
 
+    test('ending a plan refunds everything within 60 days of the first payment, then only what is left', async ({ page }) => {
+        const sub = await openSelling(page);
+        const billing = sub.locator('app-billing');
+        // The trial is used up, so the plan bought next is paid for.
+        await page.evaluate(async () => {
+            const api = window.taskStory.api;
+            window.server.pay((await api.request('POST', 'billing/checkout', { plan: 'solo-pro', interval: 'month' })).customData.myfi_checkout);
+            await api.request('POST', 'billing/cancel', { when: 'now' });
+            await window.taskStory.sessionChanged();
+        });
+        await showYearly(sub.locator('app-plans'), true);
+        await sub.getByRole('button', { name: 'Choose this plan: Single Developer Pro' }).click();
+        await billing.getByRole('button', { name: 'Cancel Plan' }).click();
+        await expect(billing).toContainText('You are within 60 days of your first payment, so ending it now refunds everything you paid.');
+        await expect(billing.getByRole('button', { name: 'End now and refund $40.00' })).toBeVisible();
+        await billing.getByRole('button', { name: 'Never mind' }).click();
+        // Later, the API answers with only what is left.
+        await page.evaluate(() => {
+            const request = window.taskStory.api.request;
+            window.taskStory.api.request = (method, path, body) => path === 'billing/cancel/preview'
+                ? Promise.resolve({ isTrial: false, endsAt: '2099-01-31T12:00:00Z', refund: '3000', isFullRefund: false, currency: 'USD' }) : request(method, path, body);
+        });
+        await billing.getByRole('button', { name: 'Cancel Plan' }).click();
+        await expect(billing.getByRole('button', { name: 'End now and refund $30.00' })).toBeVisible();
+        await expect(billing).toContainText('You won\'t be charged again. When should your plan end?');
+        await expect(billing).not.toContainText('60 days');
+    });
+
     test('shows why a request was refused', async ({ page }) => {
         const sub = await openSelling(page);
         await page.evaluate(() => window.taskStory.api.request('POST', 'billing/checkout', { plan: 'team', interval: 'month' }).then(c => window.server.pay(c.customData.myfi_checkout)));

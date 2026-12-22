@@ -173,6 +173,12 @@
                 } : null,
             };
         }
+        // Money taken for a plan. Cancelling within 60 days of the first of it refunds it all.
+        function charge(sub, amount) {
+            if (amount <= 0) return;
+            sub.paid = (sub.paid || 0) + amount;
+            sub.firstChargedAt ||= Date.now();
+        }
         const subscribed = userId => users.get(userId).sub || fail(409, 'You have no paid plan.');
         // What changing plans does, and costs. A yearly plan going monthly switches when its year ends.
         function planChange(userId, { plan, interval }) {
@@ -516,7 +522,7 @@
                 return { when, currency: 'USD', dueNow: `${dueNow}`, nextTotal: `${total}`, nextAt, seats: quantity };
             }],
             'POST billing/change': [['plan', 'interval'], (me, body) => {
-                const { when, quantity, nextAt } = planChange(me, body);
+                const { when, quantity, nextAt, dueNow } = planChange(me, body);
                 const user = users.get(me);
                 if (when === 'end') user.sub.switchesTo = { plan: body.plan, interval: body.interval };
                 if (when !== 'now') {
@@ -524,6 +530,7 @@
                     return { done: true };
                 }
                 Object.assign(user.sub, { plan: body.plan, interval: body.interval, quantity, nextAt, switchesTo: null });
+                charge(user.sub, dueNow);
                 user.plan = { key: body.plan, expires: '' };
                 return { done: true };
             }],
@@ -531,7 +538,9 @@
                 const sub = subscribed(me);
                 const isTrial = sub.status === 'trialing';
                 const left = Math.max(0, (Date.parse(sub.nextAt) - Date.now()) / (daysOf(sub.interval) * DAY));
-                return { isTrial, endsAt: sub.nextAt, refund: `${isTrial ? 0 : Math.floor(priced(me, sub.plan, sub.interval).total * left)}`, currency: 'USD' };
+                const isFullRefund = !!sub.firstChargedAt && Date.now() - sub.firstChargedAt < 60 * DAY;
+                const refund = isFullRefund ? sub.paid : Math.floor(priced(me, sub.plan, sub.interval).total * left);
+                return { isTrial, endsAt: sub.nextAt, refund: `${isTrial ? 0 : refund}`, isFullRefund, currency: 'USD' };
             }],
             'POST billing/cancel': [['when'], (me, { when }) => {
                 const user = users.get(me);
@@ -691,11 +700,13 @@
                 const user = users.get(me);
                 const isTrial = !user.hadTrial;
                 user.sub = { plan, interval, quantity, status: isTrial ? 'trialing' : 'active', nextAt: inDays(isTrial ? TRIAL_DAYS : daysOf(interval)), isEnding: false };
+                if (!isTrial) charge(user.sub, priced(me, plan, interval).total);
                 Object.assign(user, { hadTrial: true, plan: { key: plan, expires: '' } });
             },
             endTrial(userId) {
                 const sub = users.get(userId).sub;
                 Object.assign(sub, { status: 'active', nextAt: inDays(daysOf(sub.interval)) });
+                charge(sub, priced(userId, sub.plan, sub.interval).total);
             },
             as(userId) {
                 return {

@@ -145,7 +145,7 @@
         askCancel() {
             const t = this;
             return t.act(async api => {
-                const { isTrial, endsAt, refund, currency } = await api.request('POST', 'billing/cancel/preview', {});
+                const { isTrial, endsAt, refund, isFullRefund, currency } = await api.request('POST', 'billing/cancel/preview', {});
                 const cancel = (when, message) => t.act(async () => {
                     await api.request('POST', 'billing/cancel', { when });
                     await t.changed(message);
@@ -154,8 +154,9 @@
                 const atEnd = t.button(`End on ${day(endsAt)}`, 'warning', 'calendar', () => cancel('end', `Your plan ends on ${day(endsAt)}.`));
                 const now = t.button(back, 'danger', 'xmark', () => cancel('now', 'Your plan has ended.'));
                 const keep = t.button('Never mind', 'shade', '', () => t.render());
+                const inFull = isFullRefund && Number(refund) > 0 ? ' You are within 60 days of your first payment, so ending it now refunds everything you paid.' : '';
                 t._actions.replaceChildren(
-                    webui.create('p', { class: 'my-0', text: isTrial ? 'You won\'t be charged either way. When should your trial end?' : 'You won\'t be charged again. When should your plan end?' }),
+                    webui.create('p', { class: 'my-0', text: isTrial ? 'You won\'t be charged either way. When should your trial end?' : `You won't be charged again.${inFull} When should your plan end?` }),
                     atEnd, now, keep,
                 );
             });
