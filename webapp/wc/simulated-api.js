@@ -19,11 +19,11 @@
             teamSize: 1, projects: 3, problems: 50, solutionsPerProblem: 5, tasksPerUser: 50, storyRetentionDays: 90,
         },
         {
-            key: 'solo-pro', name: 'Single Developer Pro', description: 'For one developer, with no item limits.', status: 'Preview', monthlyCharge: 2.99, monthlyChargePerUser: 0, yearlyCharge: 29.9, yearlyChargePerUser: 0,
+            key: 'solo-pro', name: 'Single Developer Pro', description: 'For one developer, with no item limits.', status: 'Preview', monthlyCharge: 4, monthlyChargePerUser: 0, yearlyCharge: 40, yearlyChargePerUser: 0,
             teamSize: 1, projects: 0, problems: 0, solutionsPerProblem: 0, tasksPerUser: 0, storyRetentionDays: 365,
         },
         {
-            key: 'team', name: 'Team', description: 'For teams sharing projects, problems, and stories. Monthly plans are billed for each seat used, and yearly plans for each seat in the plan.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 4.99, yearlyCharge: 0, yearlyChargePerUser: 49.9,
+            key: 'team', name: 'Team', description: 'For teams sharing projects, problems, and stories. Monthly plans are billed for each seat used, and yearly plans for each seat in the plan.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 7, yearlyCharge: 0, yearlyChargePerUser: 70,
             teamSize: 0, projects: 0, problems: 0, solutionsPerProblem: 0, tasksPerUser: 0, storyRetentionDays: 365,
         },
     ];

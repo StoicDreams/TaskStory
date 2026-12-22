@@ -38,6 +38,9 @@
                 t._yearly = t._toggle.value;
                 t.renderState();
             });
+            // Yearly prices show first: they cost less, and a yearly payment loses far less to Paddle's fee for each
+            // payment. A subscriber sees their own billing period.
+            t.setYearly(true);
         },
         connected() {
             this.load();

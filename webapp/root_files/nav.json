@@ -5,11 +5,6 @@
         "url": "/"
     },
     {
-        "name": "Demo",
-        "icon": "play",
-        "url": "/demo"
-    },
-    {
         "name": "Dashboard",
         "icon": "grid",
         "url": "/dashboard",
@@ -44,6 +39,16 @@
         "icon": "book-open",
         "url": "/stories",
         "role": 1
+    },
+    {
+        "name": "Demo",
+        "icon": "play",
+        "url": "/demo"
+    },
+    {
+        "name": "Pricing",
+        "icon": "tag",
+        "url": "/pricing"
     },
     {
         "name": "Help",
@@ -97,6 +102,11 @@
         ]
     },
     {
+        "name": "Feature Requests",
+        "icon": "thumbs-up",
+        "url": "/feature-requests"
+    },
+    {
         "name": "Profile and Teams",
         "icon": "users",
         "url": "/account",
@@ -107,15 +117,5 @@
         "icon": "ticket",
         "url": "/account/subscription",
         "role": 1
-    },
-    {
-        "name": "Pricing",
-        "icon": "tag",
-        "url": "/pricing"
-    },
-    {
-        "name": "Feature Requests",
-        "icon": "thumbs-up",
-        "url": "/feature-requests"
     }
 ]

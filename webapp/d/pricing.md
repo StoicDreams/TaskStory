@@ -16,6 +16,10 @@ A monthly Team plan charges only the seats used in the month that is ending. Som
 
 A yearly Team plan is paid ahead, so it charges every seat in your plan, used or not. A seat you add during the year is charged for the rest of it.
 
+### Will my price go up?
+
+Not while you keep your plan. If our prices go up, your plan stays at the price you started with for as long as it stays on the same plan and billing period, whether monthly or yearly. Moving to another plan, or between monthly and yearly, moves you to the prices of the day.
+
 ### Is there a free trial?
 
 Your first paid plan starts with a 30-day free trial. It asks for a card, but cancel before the trial ends and you pay nothing. When it ends, a monthly Team plan is charged for the seats used in the trial, and a yearly one for the seats in your plan.

@@ -493,7 +493,7 @@ test.describe('app-simulated-api', () => {
             out.paidAfter = kim.api('GET', 'billing').subscription.paidSeats;
             return out;
         });
-        expect(result.quote).toMatchObject({ seatsAdded: 2, seatPrice: 49.9 });
+        expect(result.quote).toMatchObject({ seatsAdded: 2, seatPrice: 70 });
         expect(result.quote.charge).toBeGreaterThan(0);
         expect(result.paidBefore).toBe(1);
         expect(result.unquoted).toMatch(/^error 409: Taking over this team now adds 2 seats to your yearly plan/);
