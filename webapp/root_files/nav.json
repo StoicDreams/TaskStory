@@ -51,6 +51,48 @@
         "url": "/pricing"
     },
     {
+        "name": "Guides",
+        "icon": "graduation-cap",
+        "children": [
+            {
+                "name": "Problem Statement Template",
+                "icon": "clipboard-list",
+                "url": "/guides/problem-statement-template"
+            },
+            {
+                "name": "Record Rejected Solutions",
+                "icon": "box-archive",
+                "url": "/guides/record-rejected-solutions"
+            },
+            {
+                "name": "Agile Without Sprints",
+                "icon": "repeat",
+                "url": "/guides/agile-without-sprints"
+            }
+        ]
+    },
+    {
+        "name": "Compare",
+        "icon": "scale-balanced",
+        "children": [
+            {
+                "name": "Task Story vs Jira",
+                "icon": "scale-balanced",
+                "url": "/compare/jira"
+            },
+            {
+                "name": "Task Story vs Linear",
+                "icon": "scale-balanced",
+                "url": "/compare/linear"
+            },
+            {
+                "name": "Task Story vs Trello",
+                "icon": "scale-balanced",
+                "url": "/compare/trello"
+            }
+        ]
+    },
+    {
         "name": "Help",
         "icon": "circle_question",
         "children": [

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+	<!-- Google tag (gtag.js) -->
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-QX5XYHV99J"></script>
+	<script>
+		// Pages opened on this machine or another device on the home network load Web UI from the local MyFiCDN server and skip analytics.
+		window.webuiLocal = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[\w-]+\.local)$/.test(location.hostname);
+		if (!webuiLocal) {
+			window.dataLayer = window.dataLayer || [];
+			function gtag() { dataLayer.push(arguments); }
+			gtag('js', new Date());
+			gtag('config', 'G-QX5XYHV99J');
+		}
+	</script>
+	<title>Agile Without Sprints</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="robots" content="index, follow">
+	<base href="/" />
+	<script type="text/javascript">
+		navigator.serviceWorker?.register('service-worker.min.js');
+	</script>
+
+	<link rel="dns-prefetch" href="https://cdn.myfi.ws" />
+	<link rel="dns-prefetch" href="https://api.myfi.ws" />
+	<link rel="preconnect" href="https://cdn.myfi.ws">
+	<link rel="preconnect" href="https://api.myfi.ws">
+
+	<link href="Logo.svg?v=ba729e8e27" rel="icon" type="image/svg+xml" sizes="any" />
+	<link rel="manifest" href="app.webmanifest?v=bcbb931b5e">
+
+	<script>
+		// Web UI loads from the local MyFiCDN server (MyFiCDN/PowerShell/RunLocal.ps1) when the site runs locally (through /webui-cdn/ on
+		// another device, which RunLocal.ps1 -Network passes on to it),
+		// so framework changes show before they are published, and from cdn.myfi.ws everywhere else.
+		window.webuiCdn = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'http://localhost:3180/' : webuiLocal ? '/webui-cdn/' : 'https://cdn.myfi.ws/';
+		document.write('<link href="' + webuiCdn + 'css/webui.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
+	</script>
+	<link href="css/app.min.css?v=4f3b611756" rel="stylesheet" />
+	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
+
+	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
+
+	<!--Web Worker-->
+	<script type="module" src="main.js?v=771f1a64e6"></script>
+	<!--End Web Worker-->
+
+	<meta name="theme-color" content="#c1570b" />
+
+	<meta name="author" content="Erik Gassler">
+	<meta name="description" content="How a small software team can work without sprints: what sprints do for you, what to replace them with, how it compares to Scrum and Kanban, and how to try it.">
+
+	<meta property="og:image" content="https://www.taskstory.com/img/share.png">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="Task Story: Track the problem, not just the ticket.">
+	<meta property="og:title" content="Agile Without Sprints">
+	<meta property="og:url" content="https://www.taskstory.com/guides/agile-without-sprints">
+	<meta property="og:description" content="How a small software team can work without sprints: what sprints do for you, what to replace them with, how it compares to Scrum and Kanban, and how to try it.">
+
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="Agile Without Sprints">
+	<meta name="twitter:url" content="https://www.taskstory.com/guides/agile-without-sprints">
+	<meta name="twitter:site" content="@stoicdreamsllc">
+	<meta name="twitter:description" content="How a small software team can work without sprints: what sprints do for you, what to replace them with, how it compares to Scrum and Kanban, and how to try it.">
+	<meta name="twitter:image" content="https://www.taskstory.com/img/share.png">
+	<link rel="canonical" href="https://www.taskstory.com/guides/agile-without-sprints" />
+	<link rel="modulepreload" href="https://cdn.myfi.ws/js/mdparse.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/team-select.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alerts.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app-config.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/button.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/drawer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/dropdown.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/feedback.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/flex.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/icon.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/link.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/myfi-info.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/nav.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/newsletter.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/next-page.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-footer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
+	<meta name="webui-prerender" content="8da1d3e828">
+</head>
+
+<body>
+	<webui-app-config src="appConfig.json"></webui-app-config>
+	<webui-app data-removeclass=".nav|open;.shared|open">
+		<div data-prerendered>
+<p>A sprint is a fixed length of time, often two weeks, that a team plans, fills with work, and reviews at the end. Agile doesn't require one. If your team can release whenever something is finished, you may get more from releasing it that day than from waiting for the end of the sprint.</p>
+<p>This guide covers what sprints are good for, what has to take their place, and how to try working without them.</p>
+<h2>What sprints do for a team</h2>
+<p>Before dropping sprints, know what you would lose. They give a team:</p>
+<ul>
+<li><strong>A regular moment to choose</strong> what matters most next.</li>
+<li><strong>A limit</strong> on how much is started at once.</li>
+<li><strong>A reason to finish,</strong> because the review is on Friday.</li>
+<li><strong>A set time to look back</strong> at how the work is going.</li>
+<li><strong>Something to tell others</strong> about when work will be ready.</li>
+</ul>
+<p>A team that stops sprinting without replacing these usually ends up with many things started and few finished.</p>
+<h2>Scrum, Kanban, and continuous work</h2>
+<table><thead><tr><th style="text-align: left"></th><th style="text-align: left">Scrum</th><th style="text-align: left">Kanban</th><th style="text-align: left">Continuous, problem by problem</th></tr></thead><tbody>
+<tr><td style="text-align: left">Work is grouped by</td><td style="text-align: left">Sprint</td><td style="text-align: left">Nothing: items flow across a board</td><td style="text-align: left">The problem being solved</td></tr>
+<tr><td style="text-align: left">You start new work</td><td style="text-align: left">At sprint planning</td><td style="text-align: left">When a column has room</td><td style="text-align: left">When the last problem is finished</td></tr>
+<tr><td style="text-align: left">What limits work in progress</td><td style="text-align: left">What fits in the sprint</td><td style="text-align: left">A set limit for each column</td><td style="text-align: left">How many problems each person owns</td></tr>
+<tr><td style="text-align: left">You release</td><td style="text-align: left">Often at the end of the sprint, though you can sooner</td><td style="text-align: left">When an item is done</td><td style="text-align: left">When a solution is done</td></tr>
+<tr><td style="text-align: left">Fits best when</td><td style="text-align: left">Others need a steady rhythm, or releases are costly</td><td style="text-align: left">Work arrives all the time, such as support</td><td style="text-align: left">A small team can release at any time</td></tr>
+</tbody></table>
+<p>None of these is more agile than the others, and many teams mix them.</p>
+<h2>What to put in place of the sprint</h2>
+<h3>Choose from an ordered list, whenever someone is free</h3>
+<p>Keep open problems in priority order, and look at the order often. Whoever finishes takes the next one they are suited to. Planning becomes a few minutes many times, instead of an afternoon every two weeks.</p>
+<h3>Finish before you start</h3>
+<p>Agree on how many problems one person can own at once. One is best, and two leaves something to do while waiting for a review. This does more for speed than any estimate.</p>
+<h3>Cut the work, not the quality</h3>
+<p>Without a deadline, a problem can grow for weeks. If it won't be done in a few days, look for a smaller problem inside it that is worth releasing alone.</p>
+<h3>Look back when something ends</h3>
+<p>Talk about what you learned when a problem is finished, while it is fresh. Keep a regular meeting as well if the team finds it useful. Dropping sprints doesn't mean dropping the conversation.</p>
+<h3>Tell people what is next, not when</h3>
+<p>A short list of what is being worked on and what comes after it answers most questions. When a date really matters, such as a contract or an event, treat it as part of that problem.</p>
+<h2>When to keep sprints</h2>
+<ul>
+<li>Releasing is slow or expensive, such as firmware or software that must be certified.</li>
+<li>Several teams have to deliver together on a date.</li>
+<li>The team is new to working together, and a steady rhythm helps.</li>
+<li>Sprints are working for you. That is reason enough.</li>
+</ul>
+<h2>Try it for a month</h2>
+<ol>
+<li>Order your open problems and agree on the first five.</li>
+<li>Agree on how many each person can own at once.</li>
+<li>Release each one when it is done.</li>
+<li>After a month, compare: how many did you finish, how long did each one take from start to release, and did anyone outside the team miss the old rhythm?</li>
+</ol>
+<p>Go back if it is worse. You will have learned which parts of the sprint your team needs.</p>
+<h2>How Task Story helps</h2>
+<p><a href="/">Task Story</a> has no sprints, story points, or velocity charts. Work is a list of problems in priority order, each with one owner, and each finished when its story is published. It follows Continuous Agile Software Engineering (CASE), the subject of a book by Erik Gassler, who made Task Story. <a href="/continuous-agile-software-engineering">Read how CASE works</a>.</p>
+<p>If you want sprints with reports, a tool made for them will suit you better. Our <a href="/compare/jira">comparison with Jira</a> says when.</p>
+
+<p>Try the Demo
+Read the Workflow Guide</p>
+		</div>
+		<webui-drawer slot="left" class="nav elevation-20" docked="true" data-state="slot|docked" data-moveable data-dockable>
+			<webui-flex justify="center" slot="header">
+				<webui-stoic-dreams-logo title="Task Story Logo" text="Task" text2="Story"></webui-stoic-dreams-logo>
+			</webui-flex>
+			<webui-nav routes="/nav.json" data-subscribe="app-nav-routes:setNavRoutes"></webui-nav>
+		</webui-drawer>
+		<webui-drawer slot="right" class="shared elevation-20" data-stopclick data-moveable data-state="slot">
+		</webui-drawer>
+		<header slot="header">
+			<button aria-label="open navigation menu" type="button" data-toggleclass=".nav|open" class="elevation-10 pa-1 mx-1">
+				<webui-icon icon="hamburger"></webui-icon>
+			</button>
+			<h1 data-subscribe="page-title:innerHTML">Agile Without Sprints</h1>
+			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
+			<app-team-select hidden></app-team-select>
+			<webui-flex grow></webui-flex>
+			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">
+				<p>You can also come <a href="https://discord.gg/5X4YSDFdHD">chat with us on the Stoic Dreams discord server.</a></p>
+			</webui-feedback>
+			<webui-alerts title="View your notifications" data-title="My Alerts" data-toggleclass=".shared|open"></webui-alerts>
+			<webui-myfi-info sign-in-label="Sign In">
+				<template slot="panel-content">
+					<webui-flex column gap="2">
+						<webui-link href="/dashboard" icon="grid">My Dashboard</webui-link>
+						<webui-link href="/account" icon="users">Profile and Teams</webui-link>
+					</webui-flex>
+				</template>
+			</webui-myfi-info>
+			<webui-site-search></webui-site-search>
+		</header>
+		<noscript>Javascript is required to view this site</noscript>
+		<webui-page-footer copyright="2016" company="Stoic Dreams">
+			<webui-next-page theme="tertiary" data-subscribe="page-next-page"></webui-next-page>
+			<webui-newsletter key="703a9b5e-0a14-4ed7-9618-ce96ca4e3e21"></webui-newsletter>
+			<webui-flex class="my-3" justify="center" wrap>
+				<webui-link href="/about" icon="circle_exclamation|backing|bordered">About Task Story</webui-link>
+				<webui-link href="/contact" icon="messages|fill|shade:tri">Contact Stoic Dreams</webui-link>
+				<webui-link href="/privacy" icon="shield_exclamation|backing|bordered">Privacy</webui-link>
+				<webui-link href="/terms" icon="handshake|fill|shade:tri">Terms & Conditions</webui-link>
+			</webui-flex>
+			<webui-stoic-social-links class="mb-2"></webui-stoic-social-links>
+		</webui-page-footer>
+	</webui-app>
+</body>
+
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+	<!-- Google tag (gtag.js) -->
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-QX5XYHV99J"></script>
+	<script>
+		// Pages opened on this machine or another device on the home network load Web UI from the local MyFiCDN server and skip analytics.
+		window.webuiLocal = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[\w-]+\.local)$/.test(location.hostname);
+		if (!webuiLocal) {
+			window.dataLayer = window.dataLayer || [];
+			function gtag() { dataLayer.push(arguments); }
+			gtag('js', new Date());
+			gtag('config', 'G-QX5XYHV99J');
+		}
+	</script>
+	<title>How to Record Rejected Solutions</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="robots" content="index, follow">
+	<base href="/" />
+	<script type="text/javascript">
+		navigator.serviceWorker?.register('service-worker.min.js');
+	</script>
+
+	<link rel="dns-prefetch" href="https://cdn.myfi.ws" />
+	<link rel="dns-prefetch" href="https://api.myfi.ws" />
+	<link rel="preconnect" href="https://cdn.myfi.ws">
+	<link rel="preconnect" href="https://api.myfi.ws">
+
+	<link href="Logo.svg?v=ba729e8e27" rel="icon" type="image/svg+xml" sizes="any" />
+	<link rel="manifest" href="app.webmanifest?v=bcbb931b5e">
+
+	<script>
+		// Web UI loads from the local MyFiCDN server (MyFiCDN/PowerShell/RunLocal.ps1) when the site runs locally (through /webui-cdn/ on
+		// another device, which RunLocal.ps1 -Network passes on to it),
+		// so framework changes show before they are published, and from cdn.myfi.ws everywhere else.
+		window.webuiCdn = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'http://localhost:3180/' : webuiLocal ? '/webui-cdn/' : 'https://cdn.myfi.ws/';
+		document.write('<link href="' + webuiCdn + 'css/webui.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
+	</script>
+	<link href="css/app.min.css?v=4f3b611756" rel="stylesheet" />
+	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
+
+	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
+
+	<!--Web Worker-->
+	<script type="module" src="main.js?v=771f1a64e6"></script>
+	<!--End Web Worker-->
+
+	<meta name="theme-color" content="#c1570b" />
+
+	<meta name="author" content="Erik Gassler">
+	<meta name="description" content="Why software teams should write down the options they rejected, what to record for each one, a short template, and when to use a decision record instead.">
+
+	<meta property="og:image" content="https://www.taskstory.com/img/share.png">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="Task Story: Track the problem, not just the ticket.">
+	<meta property="og:title" content="How to Record Rejected Solutions">
+	<meta property="og:url" content="https://www.taskstory.com/guides/record-rejected-solutions">
+	<meta property="og:description" content="Why software teams should write down the options they rejected, what to record for each one, a short template, and when to use a decision record instead.">
+
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="How to Record Rejected Solutions">
+	<meta name="twitter:url" content="https://www.taskstory.com/guides/record-rejected-solutions">
+	<meta name="twitter:site" content="@stoicdreamsllc">
+	<meta name="twitter:description" content="Why software teams should write down the options they rejected, what to record for each one, a short template, and when to use a decision record instead.">
+	<meta name="twitter:image" content="https://www.taskstory.com/img/share.png">
+	<link rel="canonical" href="https://www.taskstory.com/guides/record-rejected-solutions" />
+	<link rel="modulepreload" href="https://cdn.myfi.ws/js/mdparse.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/team-select.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alerts.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app-config.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/button.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/drawer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/dropdown.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/feedback.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/flex.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/icon.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/link.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/myfi-info.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/nav.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/newsletter.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/next-page.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-footer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/sideimage.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
+	<meta name="webui-prerender" content="2b60597ebf">
+</head>
+
+<body>
+	<webui-app-config src="appConfig.json"></webui-app-config>
+	<webui-app data-removeclass=".nav|open;.shared|open">
+		<div data-prerendered>
+<p>Code shows what a team built. It doesn't show what the team tried first, or why it stopped. Six months later someone suggests the same idea again, and nobody remembers whether it failed, was too expensive, or was never tried.</p>
+<p>Writing down the options you rejected takes a few minutes while you still know the answer. This guide covers what to write, where to keep it, and a template to copy.</p>
+<h2>What to record for each option</h2>
+<ul>
+<li><strong>What it was,</strong> in a sentence or two.</li>
+<li><strong>What you learned:</strong> a measurement, a prototype, a quote from the documentation, or the reason you never got that far.</li>
+<li><strong>Why you dropped it.</strong> Be specific. "Too slow" ages badly. "Took 4 seconds on a table of 2 million rows" can be checked again.</li>
+<li><strong>What would change your mind.</strong> Many good ideas are only wrong for now. If the reason was a price, a missing feature, or the size of your team, say so.</li>
+</ul>
+<h2>A template</h2>
+<pre><code class="language-markdown"># Problem
+What we were trying to solve, and for whom.
+
+# Chosen: &lt;name&gt;
+Why this one, and what we gave up by choosing it.
+
+# Rejected: &lt;name&gt;
+What it was.
+What we learned.
+Why we dropped it.
+Look again if: &lt;what would have to change&gt;
+</code></pre>
+<h2>An example</h2>
+<p>This is a made-up decision.</p>
+<blockquote>
+<p><strong>Problem:</strong> Search takes 5 seconds, and support staff use it all day.</p>
+<p><strong>Chosen: a database index on name and email.</strong> Search now takes under 200 milliseconds. We gave up searching inside notes.</p>
+<p><strong>Rejected: a separate search service.</strong> The prototype was fast and searched notes too, but it is another server to run and keep in step with the database. Look again if people ask to search notes.</p>
+<p><strong>Rejected: caching results.</strong> Staff rarely search for the same thing twice, so the cache was almost never used. No reason to look again.</p>
+</blockquote>
+<p>The next person who wants to add a search service can see that it worked, what it would cost, and what to ask users first.</p>
+<h2>Is this an architecture decision record?</h2>
+<p>It is close. An architecture decision record (ADR) is a short document about one significant technical decision: its context, the options considered, the choice, and its consequences. They usually live beside the code, and are numbered and kept for good. Martin Fowler has <a href="https://www.martinfowler.com/bliki/ArchitectureDecisionRecord.html">a good introduction</a>.</p>
+<p>Use an ADR when a decision shapes the system for years, such as a database, a framework, or how services talk to each other. Most work is smaller than that. A bug with three possible fixes doesn't deserve a numbered document, but the two you turned down are still worth a few lines where the team already keeps its work.</p>
+<h2>Where to keep it</h2>
+<p>Keep it with the problem it belongs to. A decision is only found again if it is where someone would look:</p>
+<ul>
+<li><strong>In the pull request</strong> for small choices. It is easy, though rejected ideas are hard to search for later.</li>
+<li><strong>In the repository</strong> as an ADR, for decisions about the system's design.</li>
+<li><strong>In your tracker,</strong> on the item for the problem. In many trackers, though, a rejected idea is a closed ticket with no link to the one that won.</li>
+</ul>
+<h2>How this works in Task Story</h2>
+<p>In <a href="/">Task Story</a>, each solution is its own item under the problem it answers, with room for its investigation, testing, and development notes. Choosing one cancels the others without deleting them. When the work is done, the problem is published as a story that holds what shipped, what was dropped, and the notes that explain why.</p>
+
+<p>Stories can be searched by any word in them. The free plan shows them for 90 days and paid plans for a year, and any story can be copied as Markdown, so the ones that matter for longer can go in your repository.</p>
+
+<p>Try the Demo
+How Stories Work</p>
+		</div>
+		<webui-drawer slot="left" class="nav elevation-20" docked="true" data-state="slot|docked" data-moveable data-dockable>
+			<webui-flex justify="center" slot="header">
+				<webui-stoic-dreams-logo title="Task Story Logo" text="Task" text2="Story"></webui-stoic-dreams-logo>
+			</webui-flex>
+			<webui-nav routes="/nav.json" data-subscribe="app-nav-routes:setNavRoutes"></webui-nav>
+		</webui-drawer>
+		<webui-drawer slot="right" class="shared elevation-20" data-stopclick data-moveable data-state="slot">
+		</webui-drawer>
+		<header slot="header">
+			<button aria-label="open navigation menu" type="button" data-toggleclass=".nav|open" class="elevation-10 pa-1 mx-1">
+				<webui-icon icon="hamburger"></webui-icon>
+			</button>
+			<h1 data-subscribe="page-title:innerHTML">How to Record Rejected Solutions</h1>
+			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
+			<app-team-select hidden></app-team-select>
+			<webui-flex grow></webui-flex>
+			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">
+				<p>You can also come <a href="https://discord.gg/5X4YSDFdHD">chat with us on the Stoic Dreams discord server.</a></p>
+			</webui-feedback>
+			<webui-alerts title="View your notifications" data-title="My Alerts" data-toggleclass=".shared|open"></webui-alerts>
+			<webui-myfi-info sign-in-label="Sign In">
+				<template slot="panel-content">
+					<webui-flex column gap="2">
+						<webui-link href="/dashboard" icon="grid">My Dashboard</webui-link>
+						<webui-link href="/account" icon="users">Profile and Teams</webui-link>
+					</webui-flex>
+				</template>
+			</webui-myfi-info>
+			<webui-site-search></webui-site-search>
+		</header>
+		<noscript>Javascript is required to view this site</noscript>
+		<webui-page-footer copyright="2016" company="Stoic Dreams">
+			<webui-next-page theme="tertiary" data-subscribe="page-next-page"></webui-next-page>
+			<webui-newsletter key="703a9b5e-0a14-4ed7-9618-ce96ca4e3e21"></webui-newsletter>
+			<webui-flex class="my-3" justify="center" wrap>
+				<webui-link href="/about" icon="circle_exclamation|backing|bordered">About Task Story</webui-link>
+				<webui-link href="/contact" icon="messages|fill|shade:tri">Contact Stoic Dreams</webui-link>
+				<webui-link href="/privacy" icon="shield_exclamation|backing|bordered">Privacy</webui-link>
+				<webui-link href="/terms" icon="handshake|fill|shade:tri">Terms & Conditions</webui-link>
+			</webui-flex>
+			<webui-stoic-social-links class="mb-2"></webui-stoic-social-links>
+		</webui-page-footer>
+	</webui-app>
+</body>
+
+</html>

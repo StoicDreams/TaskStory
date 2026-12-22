@@ -157,6 +157,11 @@ webui-app>header[slot="header"]>:not(h1, webui-flex) {
 	flex-shrink: 0;
 }
 
+/* Room for the Search button, which is placed over the bar. */
+webui-app>header[slot="header"]>webui-flex[grow] {
+	min-width: 4rem;
+}
+
 app-team-select webui-dropdown {
 	font-size: 0.95rem;
 }
@@ -177,7 +182,6 @@ webui-newsletter {
 		gap: 0.5rem;
 	}
 
-	/* Room for the Search button, which is placed over the bar. */
 	webui-app>header[slot="header"]>webui-flex[grow] {
 		min-width: 2.75rem;
 	}

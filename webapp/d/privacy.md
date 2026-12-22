@@ -47,7 +47,7 @@ If you have a yearly plan, we email you about a week before it renews. Paddle se
 <webui-page-segment elevation="10">
 
 - **An item** is deleted when you delete it. Stories are also deleted once they are older than any plan keeps, which is now a year.
-- **Your account:** email [{APP_SUPPORT_EMAIL}](mailto:{APP_SUPPORT_EMAIL}) to have it deleted. That cancels any paid plan, with the refund our [terms](/terms) give, and deletes your profile, your personal space, your private tasks, and the teams you own with everything in them. To keep a team going, hand it over to a member first.
+- **Your account:** close it on your [Stoic Dreams account page](https://www.stoicdreams.com/account), under Close Account, or email [{APP_SUPPORT_EMAIL}](mailto:{APP_SUPPORT_EMAIL}) to have it deleted. That cancels any paid plan, with the refund our [terms](/terms) give, and deletes your profile, your personal space, your private tasks, and the teams you own with everything in them. To keep a team going, hand it over to a member first.
 - **What stays:** items you added to someone else's team stay with that team, without you as their owner or creator. Stories already published keep the names they were published with. We keep the records of your payments, and a coded form of your email address so a free trial isn't given twice.
 
 </webui-page-segment>

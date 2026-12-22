@@ -1,4 +1,4 @@
-<webui-data data-page-title="Task Story" data-page-subtitle="" data-page-description="Project management for software teams: define the problem, try several solutions, and publish a story of what shipped and what you dropped."></webui-data>
+<webui-data data-page-title="Task Story: Project Management for Software Teams" data-page-subtitle="" data-page-description="Project management for software teams: define the problem, try several solutions, and publish a story of what shipped and what you dropped."></webui-data>
 
 <app-hero stacked image="/img/screenshots/dashboard.png" alt="The Task Story dashboard, with a team's problems beside the one chosen, its solutions, and its next step">
 

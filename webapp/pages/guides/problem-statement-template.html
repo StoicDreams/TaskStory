@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+	<!-- Google tag (gtag.js) -->
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-QX5XYHV99J"></script>
+	<script>
+		// Pages opened on this machine or another device on the home network load Web UI from the local MyFiCDN server and skip analytics.
+		window.webuiLocal = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[\w-]+\.local)$/.test(location.hostname);
+		if (!webuiLocal) {
+			window.dataLayer = window.dataLayer || [];
+			function gtag() { dataLayer.push(arguments); }
+			gtag('js', new Date());
+			gtag('config', 'G-QX5XYHV99J');
+		}
+	</script>
+	<title>Problem Statement Template</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="robots" content="index, follow">
+	<base href="/" />
+	<script type="text/javascript">
+		navigator.serviceWorker?.register('service-worker.min.js');
+	</script>
+
+	<link rel="dns-prefetch" href="https://cdn.myfi.ws" />
+	<link rel="dns-prefetch" href="https://api.myfi.ws" />
+	<link rel="preconnect" href="https://cdn.myfi.ws">
+	<link rel="preconnect" href="https://api.myfi.ws">
+
+	<link href="Logo.svg?v=ba729e8e27" rel="icon" type="image/svg+xml" sizes="any" />
+	<link rel="manifest" href="app.webmanifest?v=bcbb931b5e">
+
+	<script>
+		// Web UI loads from the local MyFiCDN server (MyFiCDN/PowerShell/RunLocal.ps1) when the site runs locally (through /webui-cdn/ on
+		// another device, which RunLocal.ps1 -Network passes on to it),
+		// so framework changes show before they are published, and from cdn.myfi.ws everywhere else.
+		window.webuiCdn = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'http://localhost:3180/' : webuiLocal ? '/webui-cdn/' : 'https://cdn.myfi.ws/';
+		document.write('<link href="' + webuiCdn + 'css/webui.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/inter.min.css" rel="stylesheet" />');
+		document.write('<link href="' + webuiCdn + 'fonts/sora.min.css" rel="stylesheet" />');
+	</script>
+	<link href="css/app.min.css?v=4f3b611756" rel="stylesheet" />
+	<script>document.write('<script src="' + webuiCdn + 'webui/loader.min.js"></' + 'script>');</script>
+
+	<!-- Prerendered pages from webapp_post_build prerender. Release builds copy them to the site root. -->
+
+	<!--Web Worker-->
+	<script type="module" src="main.js?v=771f1a64e6"></script>
+	<!--End Web Worker-->
+
+	<meta name="theme-color" content="#c1570b" />
+
+	<meta name="author" content="Erik Gassler">
+	<meta name="description" content="A copy-and-paste problem statement template for software teams, with six questions to answer, a worked example, and the mistakes that hide the real problem.">
+
+	<meta property="og:image" content="https://www.taskstory.com/img/share.png">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="Task Story: Track the problem, not just the ticket.">
+	<meta property="og:title" content="Problem Statement Template">
+	<meta property="og:url" content="https://www.taskstory.com/guides/problem-statement-template">
+	<meta property="og:description" content="A copy-and-paste problem statement template for software teams, with six questions to answer, a worked example, and the mistakes that hide the real problem.">
+
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="Problem Statement Template">
+	<meta name="twitter:url" content="https://www.taskstory.com/guides/problem-statement-template">
+	<meta name="twitter:site" content="@stoicdreamsllc">
+	<meta name="twitter:description" content="A copy-and-paste problem statement template for software teams, with six questions to answer, a worked example, and the mistakes that hide the real problem.">
+	<meta name="twitter:image" content="https://www.taskstory.com/img/share.png">
+	<link rel="canonical" href="https://www.taskstory.com/guides/problem-statement-template" />
+	<link rel="modulepreload" href="https://cdn.myfi.ws/js/mdparse.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/demo-data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/simulated-api.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/store.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="/wc/team-select.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/alerts.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/app-config.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/button.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/data.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/drawer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/dropdown.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/feedback.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/flex.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/icon.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/link.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/myfi-info.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/nav.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/newsletter.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/next-page.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/page-footer.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/sideimage.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/site-search.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-dreams-logo.min.js" crossorigin="anonymous" />
+	<link rel="preload" as="script" href="https://cdn.myfi.ws/webui/stoic-social-links.min.js" crossorigin="anonymous" />
+	<meta name="webui-prerender" content="5f94a53e8c">
+</head>
+
+<body>
+	<webui-app-config src="appConfig.json"></webui-app-config>
+	<webui-app data-removeclass=".nav|open;.shared|open">
+		<div data-prerendered>
+<p>A problem statement says what is wrong, for whom, and why it matters, without saying how to fix it. It is a few sentences, not a document. Its job is to let someone who wasn't in the room understand the problem well enough to suggest an answer you hadn't thought of.</p>
+<h2>The template</h2>
+<p>Copy this into your tracker, a pull request, or a document:</p>
+<pre><code class="language-markdown">## Summary
+One or two sentences: who can't do what, and what it costs them.
+
+## Who
+Who has this problem? Name the kind of user, and how many if you know.
+
+## What
+What happens, and what did they expect to happen?
+
+## Where
+Which page, endpoint, device, or environment?
+
+## When
+Always, sometimes, or only after something else? Since when?
+
+## Why
+Why is it a problem? What does it cost in time, money, or trust?
+
+## How
+How can someone else see it for themselves, step by step?
+</code></pre>
+<p>Leave a question blank when you don't know the answer yet. A blank is useful: it is the next thing to find out.</p>
+<h2>A worked example</h2>
+<p>This is a made-up problem in an online store.</p>
+<blockquote>
+<p><strong>Summary:</strong> Some customers paying on a phone are told their payment failed when it went through, so they pay again.</p>
+<p><strong>Who:</strong> Customers on slow mobile connections. Support handled eleven of these last month.</p>
+<p><strong>What:</strong> The checkout shows "Payment failed" after 30 seconds. The card was charged, and they expected a receipt.</p>
+<p><strong>Where:</strong> The last step of checkout, on the website only.</p>
+<p><strong>When:</strong> When the payment provider takes longer than 30 seconds to answer. It started after the March release.</p>
+<p><strong>Why:</strong> Customers are charged twice, and each case takes support about 20 minutes to refund.</p>
+<p><strong>How:</strong> Limit the browser to a slow connection, delay the provider's test response by 40 seconds, and pay.</p>
+</blockquote>
+<p>Nothing in it says "raise the timeout". That is one answer. Others are to show a "still working" page, to confirm by email, or to make a second payment for the same cart impossible. The team can now weigh all four, because the problem didn't pick one for them.</p>
+<h2>Four mistakes that hide the problem</h2>
+<h3>It is a solution in disguise</h3>
+<p>"We need a product page" is a decision, not a problem. Ask what people can't do today without it. "Customers can't tell what a service includes before they buy it" leaves room for a page, a preview, or a better description where they already are.</p>
+<h3>It has no person in it</h3>
+<p>"The query is slow" may not matter to anyone. "Managers wait 40 seconds for the Monday report" does, and it says when to stop optimizing.</p>
+<h3>It is two problems</h3>
+<p>If fixing half of it would still be worth releasing, split it. Smaller problems ship sooner, and each gets its own answer.</p>
+<h3>It can't be checked</h3>
+<p>If nobody can say how to see the problem, nobody can say when it is gone. The "How" question is also your test for being done.</p>
+<h2>Does it work for features?</h2>
+<p>Yes. A feature is a problem nobody has solved yet. Describe what people can't do and why they want to, and leave the design for the next step. For a feature, "How" becomes how people get by today.</p>
+<h2>How this works in Task Story</h2>
+<p><a href="/">Task Story</a> is project management built around this step. Every piece of work starts as a problem with these same questions as its tabs, and solutions are added to it afterward, as separate items. You can compare them, choose one, and keep the rest.</p>
+
+<p>The <a href="/demo">demo</a> has sample problems to look at and change. It needs no account.</p>
+
+<p>Try the Demo
+How Problems Work</p>
+		</div>
+		<webui-drawer slot="left" class="nav elevation-20" docked="true" data-state="slot|docked" data-moveable data-dockable>
+			<webui-flex justify="center" slot="header">
+				<webui-stoic-dreams-logo title="Task Story Logo" text="Task" text2="Story"></webui-stoic-dreams-logo>
+			</webui-flex>
+			<webui-nav routes="/nav.json" data-subscribe="app-nav-routes:setNavRoutes"></webui-nav>
+		</webui-drawer>
+		<webui-drawer slot="right" class="shared elevation-20" data-stopclick data-moveable data-state="slot">
+		</webui-drawer>
+		<header slot="header">
+			<button aria-label="open navigation menu" type="button" data-toggleclass=".nav|open" class="elevation-10 pa-1 mx-1">
+				<webui-icon icon="hamburger"></webui-icon>
+			</button>
+			<h1 data-subscribe="page-title:innerHTML">Problem Statement Template</h1>
+			<h2 data-subscribe="page-subtitle:innerHTML"></h2>
+			<app-team-select hidden></app-team-select>
+			<webui-flex grow></webui-flex>
+			<webui-feedback title="Provide us your feedback" data-post="https://api.myfi.ws/feedback/new" data-json-name="message">
+				<p>You can also come <a href="https://discord.gg/5X4YSDFdHD">chat with us on the Stoic Dreams discord server.</a></p>
+			</webui-feedback>
+			<webui-alerts title="View your notifications" data-title="My Alerts" data-toggleclass=".shared|open"></webui-alerts>
+			<webui-myfi-info sign-in-label="Sign In">
+				<template slot="panel-content">
+					<webui-flex column gap="2">
+						<webui-link href="/dashboard" icon="grid">My Dashboard</webui-link>
+						<webui-link href="/account" icon="users">Profile and Teams</webui-link>
+					</webui-flex>
+				</template>
+			</webui-myfi-info>
+			<webui-site-search></webui-site-search>
+		</header>
+		<noscript>Javascript is required to view this site</noscript>
+		<webui-page-footer copyright="2016" company="Stoic Dreams">
+			<webui-next-page theme="tertiary" data-subscribe="page-next-page"></webui-next-page>
+			<webui-newsletter key="703a9b5e-0a14-4ed7-9618-ce96ca4e3e21"></webui-newsletter>
+			<webui-flex class="my-3" justify="center" wrap>
+				<webui-link href="/about" icon="circle_exclamation|backing|bordered">About Task Story</webui-link>
+				<webui-link href="/contact" icon="messages|fill|shade:tri">Contact Stoic Dreams</webui-link>
+				<webui-link href="/privacy" icon="shield_exclamation|backing|bordered">Privacy</webui-link>
+				<webui-link href="/terms" icon="handshake|fill|shade:tri">Terms & Conditions</webui-link>
+			</webui-flex>
+			<webui-stoic-social-links class="mb-2"></webui-stoic-social-links>
+		</webui-page-footer>
+	</webui-app>
+</body>
+
+</html>

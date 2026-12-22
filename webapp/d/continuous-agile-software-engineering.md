@@ -70,6 +70,12 @@ Filtering the dashboard by a tag shows everything connected to it.
 
 Documentation should support the work, not compete with it. Task Story gives each item a short, guided set of fields, so the team writes what matters and gets back to building. Everything is written in Markdown and can be copied out as Markdown or HTML.
 
+## Guides
+
+- [Problem statement template](/guides/problem-statement-template): the six questions with a worked example, ready to copy
+- [How to record rejected solutions](/guides/record-rejected-solutions): what to write down before it is forgotten
+- [Agile without sprints](/guides/agile-without-sprints): what sprints do for a team, and what can take their place
+
 ## Try it with your team {#try-it}
 
 Task Story is free for one developer, and Team plans add a shared space with a seat for each teammate.
