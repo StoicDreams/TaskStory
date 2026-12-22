@@ -30,7 +30,7 @@ Your first paid plan starts with a 30-day free trial. It asks for a card, but ca
 
 ### Can I cancel or change my plan?
 
-Yes, at any time in My Subscription. You can keep the plan until the end of what you paid for, or end it at once and get the unused part back. Moving to a bigger plan charges the difference, and moving to a smaller one lowers your next payment.
+Yes, at any time in My Subscription. You can keep the plan until the end of what you paid for, or end it at once and get the unused part back. We email you a week before a yearly plan renews, with what it will cost, so you can change it first. Moving to a bigger plan charges the difference, and moving to a smaller one lowers your next payment.
 
 ### Who handles the payments?
 
