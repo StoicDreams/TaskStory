@@ -415,7 +415,8 @@ test.describe('app-simulated-api', () => {
         expect(result.notYet).toBe('error 403: You are not a member of that team.');
         expect(result.karina).toMatchObject({ name: 'Core', isOwner: false, ownerName: 'Erik', members: 2, active: true, transferTo: '', offeredToMe: false });
         expect(result.karinaSees).toEqual(['Alpha']);
-        expect(result.used).toBe(2);
+        // Karina. Erik, the owner, isn't counted.
+        expect(result.used).toBe(1);
         expect(result.lapsed).toMatch(/^error 403: This team's subscription is not active/);
         expect(result.stillThere).toEqual(['Alpha']);
         expect(result.renewed).toBe('Beta');
@@ -455,15 +456,43 @@ test.describe('app-simulated-api', () => {
             return out;
         });
         expect(result.dupe).toBe('error 409: That email already has a seat.');
-        expect(result.used).toBe(2);
+        // Sam. Alex, the owner, isn't counted.
+        expect(result.used).toBe(1);
         expect(result.accepted).toMatchObject({ isOwner: true, transferTo: '', offeredToMe: false });
         expect(result.alexAgain).toBe('error 409: That email already has a seat.');
         // Sam and Alex, since Kim took it over. Kim's own use was before, when it was Alex's.
         expect(result.kimUsed).toBe(2);
-        expect(result.alexStill).toBe(3);
+        expect(result.alexStill).toBe(2);
         // With no team left, the month is still billed for its use.
         expect(result.kimAfter).toBe(2);
         expect(result.kimBilled).toBe(2);
+    });
+
+    test('a Team plan is billed for each teammate besides its owner, and with none at the Single Developer Pro price', async ({ page }) => {
+        await server(page);
+        const result = await page.evaluate(() => {
+            const { server, person, team, join } = window.start();
+            const [alex, sam] = [person('Alex'), person('Sam')];
+            server.sellPlans();
+            const out = { alone: alex.api('POST', 'billing/checkout', { plan: 'team', interval: 'month' }) };
+            const teamId = team(alex, 'Sam');
+            join(alex, teamId);
+            out.ownerOnly = alex.api('POST', 'billing/checkout', { plan: 'team', interval: 'month' });
+            join(sam, teamId);
+            out.withSam = alex.api('POST', 'billing/checkout', { plan: 'team', interval: 'month' });
+            out.yearWithSam = alex.api('POST', 'billing/checkout', { plan: 'team', interval: 'year' });
+            server.pay(out.withSam.customData.myfi_checkout);
+            server.endTrial(alex.id);
+            out.solo = alex.api('POST', 'billing/change/preview', { plan: 'solo-pro', interval: 'month' });
+            return out;
+        });
+        expect(result.alone).toMatchObject({ priceId: 'pri_team_month_owner', quantity: 1 });
+        // Alex's own use of the team never counts.
+        expect(result.ownerOnly).toMatchObject({ priceId: 'pri_team_month_owner', quantity: 1 });
+        // One teammate is one seat, $7, not $7 on top of Single Developer Pro's $4.
+        expect(result.withSam).toMatchObject({ priceId: 'pri_team_month', quantity: 1 });
+        expect(result.yearWithSam).toMatchObject({ priceId: 'pri_team_year', quantity: 1 });
+        expect(result.solo.nextTotal).toBe('400');
     });
 
     test('taking over a team on a yearly plan needs the seats it adds and their price as quoted, then charges for them', async ({ page }) => {
@@ -494,8 +523,10 @@ test.describe('app-simulated-api', () => {
             return out;
         });
         expect(result.quote).toMatchObject({ seatsAdded: 2, seatPrice: 70 });
+        // Kim had no teammates, so the plan moves from its owner-only price, and what is left of that comes off.
         expect(result.quote.charge).toBeGreaterThan(0);
-        expect(result.paidBefore).toBe(1);
+        expect(result.quote.charge).toBeLessThanOrEqual(100);
+        expect(result.paidBefore).toBe(0);
         expect(result.unquoted).toMatch(/^error 409: Taking over this team now adds 2 seats to your yearly plan/);
         expect(result.stale).toMatch(/^error 409: Taking over this team now adds 3 seats/);
         expect(result.wrongPrice).toMatch(/^error 409: /);
@@ -503,7 +534,7 @@ test.describe('app-simulated-api', () => {
         expect(result.requote).toBe(3);
         expect(result.accepted).toMatchObject({ isOwner: true, offeredToMe: false });
         expect(result.seats).toEqual(['Kim', 'Sam', 'Lee', 'Alex']);
-        expect(result.paidAfter).toBe(4);
+        expect(result.paidAfter).toBe(3);
     });
 
     test('the free plan limits new items, and a paid plan removes the limits', async ({ page }) => {

@@ -86,16 +86,16 @@
             const paper = webui.create('webui-paper', { elevation: '5', class: 'pa-3 mt-3' });
             const col = webui.create('webui-flex', { column: '', gap: '2' });
             const teams = `${status.teams} team${status.teams === 1 ? '' : 's'}`;
-            const people = `${status.currentSeats} ${status.currentSeats === 1 ? 'person' : 'people'}`;
+            const people = status.currentSeats ? `${status.currentSeats} ${status.currentSeats === 1 ? 'teammate' : 'teammates'} besides you` : 'No teammates';
             col.append(
                 webui.create('h2', { class: 'my-0', text: 'Teams and Seats' }),
                 webui.create('p', { class: 'my-0', text: status.teams
-                    ? `Your Team plan covers your ${teams}. ${people} used a seat this month, each counted once however many of your teams they are in.`
+                    ? `Your Team plan covers your ${teams}. ${people} used a seat this month, each counted once however many of your teams they are in. With none, your plan costs the same as Single Developer Pro.`
                     : 'Your Team plan covers every team you make. Make your first one in Profile and Teams, then add seats to it.' }),
             );
             const sub = billing?.subscription;
             if (sub?.interval === 'year' && sub.status === 'active' && !sub.endsAt) {
-                col.appendChild(webui.create('p', { class: 'f-small my-0', text: 'Your yearly plan is paid for the people with a seat in your teams, used or not. Adding someone you haven\'t paid for charges you for them for the rest of the year, usually within a few minutes.' }));
+                col.appendChild(webui.create('p', { class: 'f-small my-0', text: 'Your yearly plan is paid for the people besides you with a seat in your teams, used or not. Adding someone you haven\'t paid for charges you for them for the rest of the year, usually within a few minutes.' }));
             }
             const row = webui.create('webui-flex', { gap: '2', wrap: '' });
             row.appendChild(webui.create('webui-button', { theme: 'primary', 'start-icon': 'users', text: 'Manage Teams and Seats', href: '/account#teams' }));

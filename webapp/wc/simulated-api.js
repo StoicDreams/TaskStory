@@ -23,7 +23,7 @@
             teamSize: 1, projects: 0, problems: 0, solutionsPerProblem: 0, tasksPerUser: 0, storyRetentionDays: 365,
         },
         {
-            key: 'team', name: 'Team', description: 'For teams sharing projects, problems, and stories. Monthly plans are billed for each seat used, and yearly plans for each seat in the plan.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 7, yearlyCharge: 0, yearlyChargePerUser: 70,
+            key: 'team', name: 'Team', description: 'For teams sharing projects, problems, and stories. Billed for each teammate besides you, or the Single Developer Pro price with none.', status: 'Preview', monthlyCharge: 4, monthlyChargePerUser: 7, yearlyCharge: 40, yearlyChargePerUser: 70,
             teamSize: 0, projects: 0, problems: 0, solutionsPerProblem: 0, tasksPerUser: 0, storyRetentionDays: 365,
         },
     ];
@@ -94,9 +94,9 @@
         }
         // The people who used a team this month, by id.
         const usedThisMonth = space => Array.from(new Set(Array.from(seatUse).filter(use => use.startsWith(`${space.id} ${month()} `)).map(use => +use.split(' ')[2])));
-        // The people who used a seat in any of an owner's teams this month, each once.
+        // The people besides the owner who used a seat in any of the owner's teams this month, each once.
         // By who owned each team when it was used, so teams handed over or deleted since still count.
-        const usedByOwner = userId => Array.from(new Set(Array.from(seatUse).map(use => use.split(' ')).filter(([, on, , owner]) => +owner === userId && on === month()).map(([, , user]) => +user)));
+        const usedByOwner = userId => Array.from(new Set(Array.from(seatUse).map(use => use.split(' ')).filter(([, on, user, owner]) => +owner === userId && +user !== userId && on === month()).map(([, , user]) => +user)));
         const mask = email => email.replace(/^(.).*@(.).*(\.[^.]+)$/, '$1***@$2***$3');
 
         // What the API answers with ------------------------------------------------------
@@ -133,17 +133,18 @@
         const TRIAL_DAYS = 30;
         const inDays = days => new Date(Date.now() + days * DAY).toISOString();
         const daysOf = interval => interval === 'year' ? 365 : 30;
-        // Each person counts once, however many of the owner's teams they are in.
+        // Each person besides the owner counts once, however many of the owner's teams they are in. With none, a Team plan
+        // is on its owner-only price, Single Developer Pro's.
         function seatsToBill(userId, interval) {
             // A month is billed for its use, which stays when the teams are handed over or deleted.
-            if (interval !== 'year') return Math.max(1, usedByOwner(userId).length);
+            if (interval !== 'year') return usedByOwner(userId).length;
             const teams = ownTeams(userId).map(s => s.id);
-            if (!teams.length) return 1;
+            if (!teams.length) return 0;
             // A person is known by their account once they joined, or by the address a seat was added with.
             const accountOf = seat => seat.userId || Array.from(users).find(([, user]) => lower(user.email) === seat.email)?.[0];
             const people = new Set(seats.filter(s => teams.includes(s.spaceId)).map(s => { const id = accountOf(s); return id ? `u${id}` : `e${s.email}`; }));
             people.delete(`u${userId}`);
-            return 1 + people.size;
+            return people.size;
         }
         // An active yearly plan is paid for its seats: people beyond those are charged at once for the rest of the year,
         // which the API's worker does within minutes.
@@ -156,8 +157,8 @@
             const plan = plans.find(p => p.key && p.key === key);
             if (!plan || !['month', 'year'].includes(interval)) fail(400, 'Please choose one of the plans.');
             const quantity = isTeamPlan(plan) ? seatsToBill(userId, interval) : 1;
-            const each = interval === 'year' ? plan.yearlyCharge + plan.yearlyChargePerUser : plan.monthlyCharge + plan.monthlyChargePerUser;
-            return { quantity, total: Math.round(each * 100) * quantity };
+            const [flat, each] = interval === 'year' ? [plan.yearlyCharge, plan.yearlyChargePerUser] : [plan.monthlyCharge, plan.monthlyChargePerUser];
+            return { quantity, total: Math.round((isTeamPlan(plan) && quantity > 0 ? each * quantity : flat) * 100) };
         }
         function billingView(userId) {
             const { sub, hadTrial } = users.get(userId);
@@ -460,7 +461,9 @@
                 const { added, plan, sub } = takeOver(me, teamId, false);
                 const seatPrice = plan.yearlyChargePerUser;
                 const daysLeft = sub ? Math.max(0, (new Date(sub.nextAt) - Date.now()) / DAY) : 0;
-                return { seatsAdded: added, seatPrice, charge: Math.round(added * seatPrice * Math.min(1, daysLeft / 365) * 100) / 100, renewsAt: sub ? sub.nextAt : null };
+                // A plan with no teammates moves from its owner-only price, and what is left of that comes off.
+                const credit = sub && sub.quantity === 0 && added > 0 ? plan.yearlyCharge : 0;
+                return { seatsAdded: added, seatPrice, charge: Math.round(Math.max(0, added * seatPrice - credit) * Math.min(1, daysLeft / 365) * 100) / 100, renewsAt: sub ? sub.nextAt : null };
             }],
             'POST teams/accept': [['teamId'], (me, { teamId, seats: agreedSeats, seatPrice }) => {
                 takeOver(me, teamId, true, agreedSeats, seatPrice);
@@ -504,7 +507,8 @@
                 const { quantity } = priced(me, plan, interval);
                 const id = webui.uuid();
                 checkouts.set(id, { me, plan, interval, quantity });
-                return { priceId: `pri_${plan}_${interval}`, quantity, trialDays: users.get(me).hadTrial ? 0 : TRIAL_DAYS, customData: { myfi_checkout: id }, customerId: '' };
+                // Paddle's quantity is at least 1: a Team plan with no teammates is 1 of its owner-only price.
+                return { priceId: `pri_${plan}_${interval}${quantity ? '' : '_owner'}`, quantity: Math.max(1, quantity), trialDays: users.get(me).hadTrial ? 0 : TRIAL_DAYS, customData: { myfi_checkout: id }, customerId: '' };
             }],
             'POST billing/change/preview': [['plan', 'interval'], (me, body) => {
                 const { when, quantity, total, dueNow, nextAt, at } = planChange(me, body);

@@ -45,7 +45,9 @@
             // A yearly plan paid ahead charges for people added beyond those it was paid for.
             const sub = billing?.subscription;
             t._yearly = sub?.interval === 'year' && sub.status === 'active' && !sub.endsAt ? sub : null;
-            t._seatPrice = plans.find(p => p.key === status.currentKey)?.yearlyChargePerUser ?? 0;
+            const plan = plans.find(p => p.key === status.currentKey);
+            t._seatPrice = plan?.yearlyChargePerUser ?? 0;
+            t._ownerPrice = plan?.yearlyCharge ?? 0;
             t.render(teams, seats, ts.isTeamPlan(plans.find(p => p.key === status.currentKey)));
         },
         // Runs an API call, then tells the app the teams changed, which loads this list and the title bar's again.
@@ -177,10 +179,17 @@
                     addSeat();
                     return;
                 }
-                webui.dialog.confirm(webui.escapeHtml(`Your yearly plan is paid for ${yearly.paidSeats} ${yearly.paidSeats === 1 ? 'seat' : 'seats'}, and all of them are taken. Unless ${seatName.value.trim() || 'this person'} is already in one of your teams, adding them charges $${Number(t._seatPrice).toFixed(2)} a year for one more seat, for the rest of the year, within a few minutes.`), () => { addSeat(); });
+                const who = seatName.value.trim() || 'this person';
+                const price = `$${Number(t._seatPrice).toFixed(2)}`;
+                // With no teammates, the plan is at Single Developer Pro's price, and the first one moves it to a seat each.
+                webui.dialog.confirm(webui.escapeHtml(yearly.paidSeats
+                    ? `Your yearly plan is paid for ${yearly.paidSeats} ${yearly.paidSeats === 1 ? 'teammate' : 'teammates'}, and all of them are taken. Unless ${who} is already in one of your teams, adding them charges ${price} a year for one more seat, for the rest of the year, within a few minutes.`
+                    : `Your yearly plan has no teammates, so it costs $${Number(t._ownerPrice).toFixed(2)} a year. Adding ${who} makes it ${price} a year for each teammate, charged for the rest of the year less what is left of what you paid, within a few minutes.`), () => { addSeat(); });
             }, `Add a seat to ${team.name}`));
             col.appendChild(addRow);
-            if (t._yearly) col.appendChild(webui.create('p', { class: 'my-0 f-small', text: `Your yearly plan is paid for ${t._yearly.paidSeats} ${t._yearly.paidSeats === 1 ? 'seat' : 'seats'} across your teams, ${t._yearly.nextSeats} taken. Adding someone beyond those charges you for them for the rest of the year, usually within a few minutes.` }));
+            if (t._yearly) col.appendChild(webui.create('p', { class: 'my-0 f-small', text: t._yearly.paidSeats
+                ? `Your yearly plan is paid for ${t._yearly.paidSeats} ${t._yearly.paidSeats === 1 ? 'teammate' : 'teammates'} across your teams, ${t._yearly.nextSeats} taken. You aren't counted. Adding someone beyond those charges you for them for the rest of the year, usually within a few minutes.`
+                : 'Your yearly plan has no teammates, so it costs the same as Single Developer Pro. Adding someone charges you for them for the rest of the year, less what is left of what you paid, usually within a few minutes.' }));
 
             col.appendChild(webui.create('h4', { class: 'my-0', text: 'Hand Over' }));
             col.appendChild(t.handOver(team, seats));

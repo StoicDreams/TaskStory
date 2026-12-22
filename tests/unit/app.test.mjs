@@ -737,7 +737,8 @@ test.describe('app-account', () => {
         await dialogs.getByRole('button', { name: 'Confirm' }).click();
         await expect(teams.getByRole('list', { name: 'Seats in Core' })).toContainText('Erik');
         await expect.poll(async () => (await api(page, 'GET', 'teams'))[0]).toMatchObject({ name: 'Core', isOwner: true, offeredToMe: false });
-        await expect.poll(async () => (await api(page, 'GET', 'billing')).subscription.paidSeats).toBe(3);
+        // Erik and Lee. Karina, the owner, isn't counted.
+        await expect.poll(async () => (await api(page, 'GET', 'billing')).subscription.paidSeats).toBe(2);
     });
 
     test('on a yearly plan, says what a seat costs beside the seat form, and asks before adding one beyond those paid for', async ({ page }) => {
@@ -751,17 +752,17 @@ test.describe('app-account', () => {
             await window.taskStory.sessionChanged();
         });
         const teams = page.locator('app-teams');
-        await expect(teams).toContainText('Your yearly plan is paid for 1 seat across your teams, 1 taken.');
+        await expect(teams).toContainText('Your yearly plan has no teammates, so it costs the same as Single Developer Pro.');
         const core = teams.locator('webui-paper').filter({ has: teams.getByRole('list', { name: 'Seats in Core' }) });
         await core.getByLabel('Seat name').fill('Karina');
         await core.getByLabel('Seat email').fill('karina@example.com');
         await teams.getByRole('button', { name: 'Add a seat to Core' }).click();
         const dialogs = page.locator('webui-dialogs');
-        await expect(dialogs).toContainText('adding them charges $70.00 a year for one more seat');
+        await expect(dialogs).toContainText('Your yearly plan has no teammates, so it costs $40.00 a year. Adding Karina makes it $70.00 a year for each teammate');
         expect((await api(page, 'GET', 'subscription/seats', { teamId: (await api(page, 'GET', 'teams'))[0].id })).map(s => s.name)).toEqual(['Erik']);
         await dialogs.getByRole('button', { name: 'Confirm' }).click();
         await expect(teams.getByRole('list', { name: 'Seats in Core' })).toContainText('Karina');
-        await expect(teams).toContainText('Your yearly plan is paid for 2 seats across your teams, 2 taken.');
+        await expect(teams).toContainText('Your yearly plan is paid for 1 teammate across your teams, 1 taken.');
     });
 });
 
@@ -781,9 +782,9 @@ test.describe('app-plans', () => {
         const team = (await api(page, 'GET', 'plans')).find(p => p.key === 'team');
         await expect(plans).toContainText('Single Developer');
         // Yearly prices show first, and toggling shows monthly ones.
-        await expect(plans).toContainText(`$${team.yearlyChargePerUser.toFixed(2)} per user each year`);
+        await expect(plans).toContainText(`$${team.yearlyChargePerUser.toFixed(2)} per teammate each year, or $${team.yearlyCharge.toFixed(2)} with none`);
         await plans.locator('webui-toggle-icon').getByRole('button').click();
-        await expect(plans).toContainText(`$${team.monthlyChargePerUser.toFixed(2)} per user each month`);
+        await expect(plans).toContainText(`$${team.monthlyChargePerUser.toFixed(2)} per teammate each month, or $${team.monthlyCharge.toFixed(2)} with none`);
         await expect(plans).toContainText('Paid plans are not for sale yet.');
         await expect(plans.getByRole('link')).toHaveCount(1);
         await expect(plans.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/dashboard');
@@ -848,10 +849,11 @@ test.describe('app-billing', () => {
         await expect(sub).toContainText('You are on the Team plan.');
         const billing = sub.locator('app-billing');
         await expect(billing).toContainText('Your free trial ends on');
-        await expect(billing).toContainText('you pay for the seats used in it, 1 so far');
+        await expect(billing).toContainText('you pay for the teammates who used it, no teammates so far, or the Single Developer Pro price with none');
         await expect(billing).toContainText('Payments are processed by Paddle.com, our reseller.');
         const asked = await page.evaluate(() => ({ opened: window.opened, token: window.paddleOptions.token, environment: window.paddleEnvironment, closed: window.closed }));
-        expect(asked.opened[0].items).toEqual([{ priceId: 'pri_team_month', quantity: 1 }]);
+        // With no teammates yet, it is bought at its owner-only price.
+        expect(asked.opened[0].items).toEqual([{ priceId: 'pri_team_month_owner', quantity: 1 }]);
         expect(asked).toMatchObject({ token: 'test_simulated', environment: 'sandbox', closed: true });
     });
 
@@ -863,11 +865,11 @@ test.describe('app-billing', () => {
         await showYearly(sub.locator('app-plans'), true);
         await sub.getByRole('button', { name: 'Switch to this plan: Team' }).click();
         const dialog = page.locator('webui-dialogs');
-        await expect(dialog).toContainText('Switch to Team, paid yearly for 1 seat? You pay nothing now. Your next payment is on');
-        await expect(dialog).toContainText('$70.00');
+        await expect(dialog).toContainText('Switch to Team, paid yearly with no teammates yet? You pay nothing now. Your next payment is on');
+        await expect(dialog).toContainText('$40.00');
         await dialog.getByRole('button', { name: 'Confirm' }).click();
         await expect(sub).toContainText('You are on the Team plan.');
-        await expect(sub.locator('app-billing')).toContainText('you pay yearly for the seats in your plan, which has 1 now');
+        await expect(sub.locator('app-billing')).toContainText('you pay yearly for the teammates in your plan, no teammates now, or the Single Developer Pro price with none');
     });
 
     test('switches a yearly plan to monthly when its year ends, or keeps it yearly', async ({ page }) => {
@@ -893,7 +895,7 @@ test.describe('app-billing', () => {
         await expect(billing).toContainText('It then switches to Team, paid monthly');
         await billing.getByRole('button', { name: 'Stay Yearly' }).click();
         await expect(billing).not.toContainText('switches to');
-        await expect(billing).toContainText('It then renews for the seats in your plan');
+        await expect(billing).toContainText('It then renews for just you, unless someone joins.');
         await expect(billing.getByRole('button', { name: 'Stay Yearly' })).toHaveCount(0);
     });
 

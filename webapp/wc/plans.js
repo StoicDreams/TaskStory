@@ -97,7 +97,7 @@
         priceOf(plan) {
             const every = this._yearly ? 'each year' : 'each month';
             const [each, flat] = this._yearly ? [plan.yearlyChargePerUser, plan.yearlyCharge] : [plan.monthlyChargePerUser, plan.monthlyCharge];
-            if (each > 0) return `${money(each)} per user ${every}`;
+            if (each > 0) return `${money(each)} per teammate ${every}${flat > 0 ? `, or ${money(flat)} with none` : ''}`;
             return flat > 0 ? `${money(flat)} ${every}` : 'Free';
         },
         // What can be done with a plan: start it, buy it, or change to it.

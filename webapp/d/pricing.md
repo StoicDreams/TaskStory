@@ -8,13 +8,17 @@
 
 ### What counts as a seat?
 
-A seat is one person on your team. A seat is used when its person opens Task Story while signed in.
+A seat is one person on your team besides you. You, the plan's owner, never take one. A seat is used when its person opens Task Story while signed in.
 
 ### How are seats charged?
 
 A monthly Team plan charges only the seats used in the month that is ending. Someone who never opened Task Story that month costs nothing.
 
 A yearly Team plan is paid ahead, so it charges every seat in your plan, used or not. A seat you add during the year is charged for the rest of it.
+
+### What if no one else uses my Team plan?
+
+Then it costs the same as Single Developer Pro, monthly or yearly, for every month or year no one else uses it. Your teams stay ready for when someone joins.
 
 ### Will my price go up?
 

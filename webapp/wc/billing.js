@@ -17,6 +17,8 @@
     }
     const day = value => new Date(value).toLocaleDateString();
     const seatCount = count => `${count} seat${count === 1 ? '' : 's'}`;
+    // A Team plan is billed for each teammate besides the owner, and with none at the Single Developer Pro price.
+    const teammates = count => count ? `${count} ${count === 1 ? 'teammate' : 'teammates'}` : 'no teammates';
 
     // Paddle.js is only loaded to pay. It has to come from Paddle, and is set up once for a page.
     let paddle;
@@ -109,7 +111,7 @@
                 const cost = await api.request('POST', 'billing/change/preview', choice);
                 const plan = t._plans.find(p => p.key === choice.plan);
                 if (cost.when === 'stay') return t.stayYearly();
-                const seats = window.taskStory.isTeamPlan(plan) ? ` for ${seatCount(cost.seats)}` : '';
+                const seats = window.taskStory.isTeamPlan(plan) ? (cost.seats ? ` for ${seatCount(cost.seats)}` : ' with no teammates yet') : '';
                 // A yearly plan going monthly switches when its year ends, so nothing paid for the year is lost.
                 if (cost.when === 'end') {
                     const seatsThen = seats && ', for the seats used in the month before';
@@ -209,8 +211,8 @@
                 const start = `Your free trial ends on ${day(sub.trialEndsAt)}. Cancel before then and you pay nothing.`;
                 if (!isTeam) return `${start} After it, you pay ${isYearly ? 'yearly' : 'monthly'}.`;
                 return isYearly
-                    ? `${start} After it, you pay yearly for the seats in your plan, which has ${sub.nextSeats} now.`
-                    : `${start} When it ends, you pay for the seats used in it, ${sub.nextSeats} so far, and then each month for the seats used.`;
+                    ? `${start} After it, you pay yearly for the teammates in your plan, ${teammates(sub.nextSeats)} now, or the Single Developer Pro price with none.`
+                    : `${start} When it ends, you pay for the teammates who used it, ${teammates(sub.nextSeats)} so far, or the Single Developer Pro price with none, and then each month the same way.`;
             }
             if (sub.switchesTo) {
                 const to = this._plans.find(p => p.key === sub.switchesTo.plan);
@@ -218,9 +220,12 @@
                 return `Your plan is paid until ${day(sub.renewsAt)}. It then switches to ${to?.name ?? sub.switchesTo.plan}, paid monthly, and your first monthly payment is that day${seats}.`;
             }
             if (!isTeam) return `Your next ${isYearly ? 'yearly' : 'monthly'} payment is on ${day(sub.renewsAt)}.`;
-            return isYearly
-                ? `Your plan is paid until ${day(sub.renewsAt)} for ${seatCount(sub.paidSeats)}. It then renews for the seats in your plan, which has ${sub.nextSeats} now.`
-                : `Your next payment is on ${day(sub.renewsAt)}, for the seats used since your last one: ${sub.nextSeats} so far.`;
+            if (isYearly) {
+                const paid = sub.paidSeats ? teammates(sub.paidSeats) : 'just you, at the Single Developer Pro price';
+                const next = sub.nextSeats ? `the teammates in your plan, ${teammates(sub.nextSeats)} now` : 'just you, unless someone joins';
+                return `Your plan is paid until ${day(sub.renewsAt)} for ${paid}. It then renews for ${next}.`;
+            }
+            return `Your next payment is on ${day(sub.renewsAt)}, for the teammates who used it since your last one: ${teammates(sub.nextSeats)} so far. With none, it costs the same as Single Developer Pro.`;
         },
     });
 }
