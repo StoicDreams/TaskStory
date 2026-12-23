@@ -180,6 +180,14 @@
         const html = webui.sanitize(webui.parseMarkdown(`${text}`));
         const template = document.createElement('template');
         template.innerHTML = html;
+        // Fenced code arrives as <webui-code>, which is removed below, so it is kept as plain preformatted text.
+        template.content.querySelectorAll('webui-code').forEach(el => {
+            const pre = document.createElement('pre');
+            const code = document.createElement('code');
+            code.textContent = el.textContent.replace(/^\n/, '').trimEnd();
+            pre.append(code);
+            el.replaceWith(pre);
+        });
         template.content.querySelectorAll('*').forEach(el => {
             if (el.localName.includes('-') || ['form', 'input', 'button', 'textarea', 'select', 'svg', 'math', 'template', 'slot'].includes(el.localName)) {
                 el.replaceWith(document.createTextNode(el.textContent));

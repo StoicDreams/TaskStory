@@ -587,3 +587,25 @@ test.describe('app-simulated-api', () => {
         expect(result).toEqual([['New'], ['Old', 'New']]);
     });
 });
+
+test.describe('Item text', () => {
+    test('fenced code keeps its lines, indents, and symbols, and can\'t add elements', async ({ page }) => {
+        await store(page);
+        const result = await page.evaluate(() => {
+            const show = text => {
+                const div = document.createElement('div');
+                div.innerHTML = window.taskStory.renderMarkdown(text);
+                return { code: Array.from(div.querySelectorAll('pre>code')).map(el => el.textContent), text: div.textContent, others: div.querySelectorAll('webui-code,img,script').length };
+            };
+            return [
+                show('Before\n\n```js\nif (a < b) {\n    run("&");\n}\n```\n\nAfter'),
+                show('```\n<img src=x onerror=alert(1)>\n<app-login></app-login>\n```'),
+            ];
+        });
+        expect(result[0].code).toEqual(['if (a < b) {\n    run("&");\n}']);
+        expect(result[0].text).toContain('Before');
+        expect(result[0].text).toContain('After');
+        expect(result[1].code).toEqual(['<img src=x onerror=alert(1)>\n<app-login></app-login>']);
+        expect(result.map(r => r.others)).toEqual([0, 0]);
+    });
+});
