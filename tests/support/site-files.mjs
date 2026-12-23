@@ -45,11 +45,12 @@ function siteFile(pathname) {
         || inside(join(WEBAPP, 'src-js'), pathname);
 }
 
-/** The site's file for an address. A folder of its own, such as /remote/, is served its index.html, as IIS does. */
+/**
+ * The site's file for an address, or null. A folder's address has none, even with an index.html in it: web.config's
+ * Rewrite To SPA rule serves it the home page, so an index.html in a folder is opened by its whole address.
+ */
 export function resolveSiteFile(pathname) {
-    const folder = pathname.replace(/\/+$/, '');
-    if (folder === '') return siteFile(pathname);
-    return siteFile(pathname) || siteFile(`${folder}/index.html`);
+    return siteFile(pathname);
 }
 
 // Trunk rewrites its data-trunk links at build time. Do the parts the browser needs, so site CSS still applies.

@@ -66,7 +66,7 @@ test.describe('site files', () => {
         expect(broken).toEqual([]);
     });
 
-    test('a folder with its own index.html is served that file, and is not one of the app\'s pages', () => {
+    test('a folder with its own index.html is served that file only by its whole address, and is not one of the app\'s pages', () => {
         const folders = [];
         const walk = dir => {
             for (const name of readdirSync(dir)) {
@@ -80,9 +80,10 @@ test.describe('site files', () => {
         for (const folder of folders) {
             const route = `/${relative(ROOT_FILES, folder).split(sep).join('/')}`;
             for (const address of [route, `${route}/`]) {
-                expect(resolveSiteFile(address), address).toBe(join(folder, 'index.html'));
+                expect(resolveSiteFile(address), address).toBeNull();
                 expect(pageRoutes(), address).not.toContain(address);
             }
+            expect(resolveSiteFile(`${route}/index.html`), route).toBe(join(folder, 'index.html'));
         }
         expect(resolveSiteFile('/'), 'the home page is the app, not a file').toBeNull();
     });
