@@ -27,9 +27,11 @@ function Get-PortListeners([int]$Port) {
 }
 
 function Stop-EarlierRun([int]$Port) {
-    $listeners = @(Get-PortListeners $Port)
-    if (-not $listeners) { return }
     $all = @(Get-Process -ErrorAction SilentlyContinue)
+    # A trunk still on its first build isn't on the port yet, but holds the build lock, which a second one waits for.
+    $building = @($all | Where-Object { $_.ProcessName -match '^trunk' -and $_.CommandLine -match "--port $Port\b" } | ForEach-Object Id)
+    $listeners = @(@(Get-PortListeners $Port) + $building | Select-Object -Unique)
+    if (-not $listeners) { return }
     $stop = [System.Collections.Generic.List[int]]::new()
     foreach ($id in $listeners) {
         $process = $all | Where-Object Id -eq $id

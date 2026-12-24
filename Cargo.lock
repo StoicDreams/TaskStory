@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "webapp"
-version = "0.1.73"
+version = "0.1.74"
 dependencies = [
  "webui",
 ]
@@ -1063,7 +1063,7 @@ dependencies = [
 [[package]]
 name = "webui"
 version = "0.11.20"
-source = "git+https://github.com/StoicDreams/WebUI?branch=main#e5831729bddf1a187a63f5970653c37489bfdfe4"
+source = "git+https://github.com/StoicDreams/WebUI?branch=main#51954ed2f00a4281a3c24ea6d4512fb81367b86a"
 dependencies = [
  "async-std",
  "chrono",
@@ -1087,7 +1087,7 @@ dependencies = [
 [[package]]
 name = "webui_procs"
 version = "0.11.13"
-source = "git+https://github.com/StoicDreams/WebUI?branch=main#e5831729bddf1a187a63f5970653c37489bfdfe4"
+source = "git+https://github.com/StoicDreams/WebUI?branch=main#51954ed2f00a4281a3c24ea6d4512fb81367b86a"
 
 [[package]]
 name = "windows-core"
