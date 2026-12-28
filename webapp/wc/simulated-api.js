@@ -1,7 +1,6 @@
 /* A stand-in for Task Story's API on MyFi, kept in this page's memory. Demo mode runs on it, and so does the app on
  * localhost, which MyFi does not answer. Nothing it holds is sent or saved.
- * It takes the same paths and fields as the real endpoints, and answers the same way, so keep it in step with their SQL
- * functions (api_*_taskstory_* in the Databases repo).
+ * It takes the same paths and fields as the real endpoints, and answers the same way, so keep it in step with them.
  * Defines window.taskStorySimulated.createServer(), which answers { addUser, setPlan, sellPlans, pay, endTrial, as }:
  * addUser({ name, email }) makes an account and answers its id, setPlan(id, key, expires) grants it a plan, and
  * as(id).request(method, path, body) sends a request while signed in to it. Plans are for sale after sellPlans(), and
@@ -12,7 +11,7 @@
 {
     const DAY = 864e5;
     const MAX_FIELD = 100000;
-    // The plans as taskstory.Plans has them. 0 means no limit.
+    // The same plans as the real API's. 0 means no limit.
     const plans = [
         {
             key: '', name: 'Single Developer', description: 'For one developer trying Task Story.', status: 'Preview', monthlyCharge: 0, monthlyChargePerUser: 0, yearlyCharge: 0, yearlyChargePerUser: 0,

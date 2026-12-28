@@ -1,7 +1,6 @@
 /* Task Story's data layer.
  * Defines window.taskStory: the API, the item types, the workflow's rules, tag rules, and the shared tag filter.
- * The app uses MyFi (taskstory/* on api.myfi.ws), which keeps everyone's work and enforces every rule. The endpoints are
- * documented with their SQL functions, in the Databases repo.
+ * The app uses MyFi (taskstory/* on api.myfi.ws), which keeps everyone's work and enforces every rule.
  *
  * Demo mode (useDemo) uses the simulated API instead (app-simulated-api), with sample data in this page's memory, so it
  * never sends a request and never saves anything. So does the app on localhost, which MyFi does not answer.
