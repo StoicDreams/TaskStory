@@ -1,79 +1,79 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<urlset xmlns="https://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 	<url>
 		<loc>https://www.taskstory.com/</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/demo</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/pricing</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/guides/problem-statement-template</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/guides/record-rejected-solutions</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/guides/agile-without-sprints</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/compare/jira</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/compare/linear</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/compare/trello</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/continuous-agile-software-engineering</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/workflow</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/dashboard</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/projects</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/problems</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/solutions</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/tasks</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/stories</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/help/markdown</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 	<url>
 		<loc>https://www.taskstory.com/feature-requests</loc>
-		<lastmod>2026-12-28</lastmod>
+		<lastmod>2026-12-31</lastmod>
 	</url>
 </urlset>

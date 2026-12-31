@@ -44,7 +44,7 @@ foreach ($node in $appsettings) {
 function buildSitemap {
 	begin {
 		'<?xml version="1.0" encoding="utf-8" ?>'
-		'<urlset xmlns="https://www.sitemaps.org/schemas/sitemap/0.9">'
+		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
 	}
 
 	process {

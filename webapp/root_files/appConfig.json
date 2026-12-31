@@ -6,6 +6,6 @@
     "rolesApi": "user/roles",
     "dynNavRoutes": [
         "/content",
-        "/feature-requests"
+        "/feature-requests/"
     ]
 }
