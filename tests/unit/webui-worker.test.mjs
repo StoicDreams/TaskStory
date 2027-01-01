@@ -9,14 +9,14 @@ import { expect, test } from 'vitest';
 
 const source = name => readFileSync(new URL(`../../webapp/src-js/${name}`, import.meta.url), 'utf8');
 
-function start(functions) {
+function start(functions, wasmInit = () => { }) {
     let messages = 0;
     const quiet = { log() { }, error() { } };
     let worker;
     const page = {};
     const self = {};
     vm.runInNewContext(source('worker.js').replace("import wasmInit, * as procs from '/webapp.js';", ''), {
-        self, console: quiet, procs: functions, wasmInit() { }, setTimeout() { },
+        self, console: quiet, procs: functions, wasmInit, setTimeout() { },
         postMessage: data => worker.onmessage({ isTrusted: true, data }),
     });
     const webui = {
@@ -51,4 +51,15 @@ test('a call to a function the worker does not have is refused at once, rather t
     const worker = start({});
     const answer = await Promise.race([worker.missing().catch(reason => reason), sleep(5000, 'no answer')]);
     expect(answer).toBe('The worker has no function named missing');
+});
+
+test('a call made while the WebAssembly is loading waits for it', async () => {
+    let loaded = false;
+    const worker = start({ is_loaded: () => `${loaded}` }, async () => { await sleep(50); loaded = true; });
+    expect(await worker.isLoaded()).toBe('true');
+});
+
+test('a call is refused with the reason when the WebAssembly cannot load', async () => {
+    const worker = start({ add_up: (a, b) => a + b }, async () => { throw 'no network'; });
+    await expect(worker.addUp(2, 3)).rejects.toContain('no network');
 });

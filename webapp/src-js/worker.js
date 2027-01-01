@@ -1,6 +1,9 @@
 import wasmInit, * as procs from '/webapp.js';
 const AsyncFunction = (async () => { }).constructor;
 
+// Calls can arrive while the WebAssembly is still loading, so each one waits for it.
+const ready = wasmInit();
+
 // Listen for messages from the main thread
 self.onmessage = async (msg) => {
     if (!msg.isTrusted) return;
@@ -12,6 +15,11 @@ self.onmessage = async (msg) => {
 
 async function processMessage(run, data) {
     if (!run) return { ok: false, msg: 'Missing run' };
+    try {
+        await ready;
+    } catch (ex) {
+        return { ok: false, msg: `The worker failed to load: ${ex}` };
+    }
     const proc = procs[run];
     if (typeof proc === 'function') {
         try {
@@ -32,5 +40,3 @@ async function processMessage(run, data) {
 self.onerror = (error) => {
     console.error("Unhandled error in worker:", error);
 };
-
-wasmInit();
