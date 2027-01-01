@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 
 const source = name => readFileSync(new URL(`../../webapp/src-js/${name}`, import.meta.url), 'utf8');
 
-function start(functions, wasmInit = () => { }) {
+function start(functions, wasmInit = async () => { }) {
     let messages = 0;
     const quiet = { log() { }, error() { } };
     let worker;

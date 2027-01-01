@@ -3,6 +3,8 @@ const AsyncFunction = (async () => { }).constructor;
 
 // Calls can arrive while the WebAssembly is still loading, so each one waits for it.
 const ready = wasmInit();
+// Each call reports a failed load. This only keeps it from also counting as an unhandled error.
+ready.catch(() => { });
 
 // Listen for messages from the main thread
 self.onmessage = async (msg) => {
