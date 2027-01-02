@@ -317,7 +317,7 @@
         function checkItem(type, { name, tags: list, fields }) {
             const line = `${name ?? ''}`.trim();
             if (!line) fail(400, `Please enter a name for this ${type} before saving.`);
-            if (!isLine(line, 50)) fail(400, 'A name is one line of at most 50 characters.');
+            if (!isLine(line, 200)) fail(400, 'A name is one line of at most 200 characters.');
             if (type !== 'task' && !tags.fromName(line)) fail(400, 'Use at least one letter or digit in the name.');
             const clean = cleanTags(list);
             if (!clean) fail(400, 'tags must be a list of text.');

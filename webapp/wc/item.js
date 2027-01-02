@@ -212,7 +212,7 @@
             const row = webui.create('webui-flex', { wrap: '', align: 'center' });
             const box = webui.create('webui-flex', { grow: '', column: '' });
             box.style.minWidth = 'min(100%, 220px)';
-            t._name = webui.create('webui-input-text', { label: `${c.label} name`, maxlength: '50', 'start-icon': c.icon });
+            t._name = webui.create('webui-input-text', { label: `${c.label} name`, maxlength: '200', 'start-icon': c.icon });
             t._name.addEventListener('input', () => {
                 t._item.name = t._name.value;
                 t.changed();

@@ -151,7 +151,7 @@ test.describe('app-simulated-api', () => {
         const result = await page.evaluate(() => {
             const { person, team, join } = window.start();
             const [erik, karina] = [person('Erik'), person('Karina')];
-            const out = { noName: erik.add('problem', ' '), longName: erik.add('problem', 'x'.repeat(51)) };
+            const out = { noName: erik.add('problem', ' '), longName: erik.add('problem', 'x'.repeat(201)) };
             out.problemTags = erik.add('problem', 'Home Content', '', { tags: ['problem:other', 'person:sam', 'demo'] }).tags;
             const teamId = team(erik, 'Karina');
             join(erik, teamId);
@@ -167,7 +167,7 @@ test.describe('app-simulated-api', () => {
             return out;
         });
         expect(result.noName).toMatch(/^error 400: Please enter a name/);
-        expect(result.longName).toMatch(/^error 400: A name is one line of at most 50 characters/);
+        expect(result.longName).toMatch(/^error 400: A name is one line of at most 200 characters/);
         // Tags that links and owners set are never taken from what someone typed.
         expect(result.problemTags).toEqual(['problem:homecontent', 'demo', 'person:erik']);
         expect(result.karinaSees).toEqual([['Shared', false]]);

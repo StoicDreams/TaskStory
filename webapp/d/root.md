@@ -66,6 +66,7 @@ Months later, when someone asks why it works this way or whether you ever tried 
 <webui-card name="Private tasks" avatar="circle_check">Your own to-do list sits next to the team's work, under the solutions you are building, and only you can see it.</webui-card>
 <webui-card name="Markdown everywhere" avatar="pen">Write in Markdown and switch between the editor, the rendered view, or both. Copy any item as Markdown or HTML.</webui-card>
 <webui-card name="Save your way" avatar="save">Each person chooses whether changes save automatically or only when they click Save.</webui-card>
+<webui-card name="Beside your code" avatar="refresh">Writing code in <a href="https://www.taskproxy.com/plugins/issue-tracking/task-story">Task Proxy</a>? Its Task Story plugin keeps a project's problems, solutions, and tasks the same in both, by itself.</webui-card>
 </webui-cards>
 
 ## Made by the author of CASE
